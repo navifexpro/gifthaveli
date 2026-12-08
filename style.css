@@ -174,7 +174,7 @@ a.prod{text-decoration:none;color:inherit}
 /* build a box */
 .bb{display:grid;grid-template-columns:minmax(0,1.25fr) 210px minmax(0,1fr);gap:18px;align-items:start}
 .bb .stage{grid-row:span 2;min-height:0}
-.bb-cats{display:grid;gap:8px;position:sticky;top:90px}
+.bb-cats{display:grid;gap:8px;align-content:start}
 .bb-cat{display:flex;align-items:center;gap:10px;background:#fff;border:1.5px solid rgba(201,162,75,.3);border-radius:14px;padding:12px;cursor:pointer;font:600 .92rem "DM Sans";color:var(--maroon);text-align:left}
 .bb-cat svg{width:26px;height:26px;stroke:var(--gold);fill:none;stroke-width:2.4;flex:0 0 26px}
 .bb-cat.on{background:var(--maroon);color:var(--cream);border-color:var(--maroon)}.bb-cat.on svg{stroke:var(--gold-l)}
