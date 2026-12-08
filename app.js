@@ -9,7 +9,9 @@
   const catIcon = c => D.catIcons[c] || "box";
   const askWa = t => `https://wa.me/${D.whatsapp}?text=${encodeURIComponent(t)}`;
   const freeLine = () => D.freeAbove ? `Rs ${D.delivery} per order. Free on orders above ${rs(D.freeAbove)}.` : `Rs ${D.delivery} per order.`;
-  const price = p => p && p.price ? (p.compare > p.price ? `<s class="was">${rs(p.compare)}</s> ` : "") + rs(p.price) : "Rs 0000";
+  const rg = (lo, hi) => lo ? rs(lo) + (hi > lo ? " – " + Number(hi).toLocaleString("en-PK") : "") : "Price on WhatsApp";
+  const price = p => p && p.price ? (p.compare > (p.priceTo || p.price) ? `<s class="was">${rs(p.compare)}</s> ` : "") + rg(p.price, p.priceTo) : "Price on WhatsApp";
+  const REF_NOTE = `<p class="ref-note">Pictures are for reference only. The final product may look a little different. We confirm your order only after you are happy with the design.</p>`;
   const PTS = { S: 1, M: 2, L: 4, "0": 0 }, ptsOf = x => x ? (x.pts != null ? x.pts : (PTS[x.space] ?? 2)) : 0, capOf = b => b ? (b.cap || b.slots || 8) : 0;
   const SITE = "https://gifthaveli.com";
   // image ref: "p/..." = file on this site, anything else = Drive file ID shared by link
@@ -38,6 +40,8 @@
   const readyList = () => (D.ready || []).filter(r => D.boxes.some(b => b.id === r.box));
   const rParts = r => r.items.map(byId).filter(Boolean);
   const rTotal = r => { if (r.price) return r.price; const xs = [byId(r.box), ...rParts(r)]; return xs.every(x => x && x.price) ? xs.reduce((s, x) => s + x.price, 0) : 0; };
+  const rTo = r => { if (r.price) return Math.max(r.price, r.priceTo || 0); const xs = [byId(r.box), ...rParts(r)]; return xs.every(x => x && x.price) ? xs.reduce((s, x) => s + (x.priceTo || x.price), 0) : 0; };
+  const rPrice = r => rTotal(r) ? (r.compare > rTo(r) ? `<s class="was">${rs(r.compare)}</s> ` : "") + rg(rTotal(r), rTo(r)) : "Price on WhatsApp";
   const inCustom = p => p.inCustom !== undefined ? p.inCustom : !SIMPLE.test(p.cat);
   const customLabel = c => ({ photo: "Add a photo", text: "Add a name", both: "Photo + name", none: "Ready to gift" })[c] || "Gift";
   const descFor = p => p.desc || p.short || ({
@@ -65,7 +69,7 @@
   const productLd = (p, url) => ({ "@context": "https://schema.org", "@graph": [{
     "@type": "Product", name: p.name, sku: p.id, category: p.cat, description: p.seoDesc || descFor(p), image: (p.gallery || []).map(g => { const u = src(g); return u.startsWith("http") ? u : SITE + u; }),
     brand: { "@type": "Brand", name: "Gift Haveli" },
-    ...(p.price ? { offers: { "@type": "Offer", priceCurrency: "PKR", price: p.price, availability: p.stock === "out" ? "https://schema.org/OutOfStock" : "https://schema.org/InStock", url: SITE + url } } : {})
+    ...(p.price ? { offers: { "@type": "AggregateOffer", priceCurrency: "PKR", lowPrice: p.price, highPrice: p.priceTo || p.price, offerCount: 1, availability: p.stock === "out" ? "https://schema.org/OutOfStock" : "https://schema.org/InStock", url: SITE + url } } : {})
   }, crumbs([["Home", "/"], ["Customize", "/customize"], ...(p.cat ? [[p.cat, "/category/" + slug(p.cat)]] : []), [p.name, url]])] });
 
   /* ---------- cards ---------- */
@@ -74,7 +78,7 @@
     <span class="btn sm" style="margin-top:auto">${p.custom === "none" ? "View" : "Customize"}</span></div></a>`;
   const rCard = r => `<a class="prod" href="${rUrl(r)}"><div class="ph">${r.gallery && r.gallery[0] ? `<img src="${src(r.gallery[0])}" alt="${esc(r.name)} gift box" loading="lazy">` : boxSvg(byId(r.box), r.items)}</div><div class="in">
     <span class="tag">Gift box</span><h3>${esc(r.name)}</h3><p class="muted" style="font-size:.88rem;margin:0">${esc(r.short || (rParts(r).length ? [...new Set(rParts(r).map(x => x.name))].join(", ") : (r.desc || "")))}</p>
-    <span class="price">${rTotal(r) ? (r.compare > rTotal(r) ? `<s class="was">${rs(r.compare)}</s> ` : "") + rs(rTotal(r)) : "Rs 0000"}</span><span class="btn sm" style="margin-top:auto">View box</span></div></a>`;
+    <span class="price">${rPrice(r)}</span><span class="btn sm" style="margin-top:auto">View box</span></div></a>`;
   const loading = () => `<p class="muted">${loadErr || "Loading…"}</p>`;
 
   /* ---------- box drawing (top view, items inside) ---------- */
@@ -141,7 +145,7 @@
         <p style="max-width:60ch">Living in the UK, USA, Gulf or anywhere else — order online and we deliver your gift to your loved ones in Pakistan, with your message inside.</p>
         <div class="grid three" style="margin-top:28px">
           <div class="card"><h3>Delivery all over Pakistan</h3><p>${freeLine()}</p></div>
-          <div class="card"><h3>Keep it a surprise</h3><p>Tick "keep sender secret" and we won't reveal who sent it.</p></div>
+          <div class="card"><h3>Confirm on WhatsApp</h3><p>We agree the final price and design with you on WhatsApp before we make your gift.</p></div>
           <div class="card"><h3>Track every step</h3><p>Use your order number to see when it's made, shipped and delivered.</p></div>
         </div></div></section>
 `;
@@ -177,7 +181,7 @@
           </div>
           <div class="pdp-info">
             <span class="tag">${esc(p.cat || "")}</span><h1>${esc(p.name)}</h1>
-            <p class="price big">${price(p)}</p>
+            <p class="price big">${price(p)}</p>${REF_NOTE}
             ${p.size ? `<p class="muted">Size: ${esc(p.size)} inches</p>` : ""}
             ${p.short && p.desc ? `<p class="lead">${esc(p.short)}</p>` : ""}${descFor(p).split(/\n+/).map(t => `<p>${esc(t)}</p>`).join("")}
             ${custom ? `<div class="custom card">
@@ -213,7 +217,7 @@
         <div class="pdp-grid">
           <div class="gal"><div class="gal-main">${g.length ? `<img id="galMain" src="${src(g[0], 1200)}" alt="${esc(r.name)} gift box with items inside">` : boxSvg(box, r.items)}</div>
             <div class="gal-thumbs">${g.map((x, i) => `<button class="${i ? "" : "on"}" data-g="${esc(src(x, 1200))}"><img src="${src(x, 300)}" alt="" loading="lazy"></button>`).join("")}</div></div>
-          <div class="pdp-info"><span class="tag">Gift box</span><h1>${esc(r.name)}</h1><p class="price big">${t ? (r.compare > t ? `<s class="was">${rs(r.compare)}</s> ` : "") + rs(t) : "Rs 0000"}</p>
+          <div class="pdp-info"><span class="tag">Gift box</span><h1>${esc(r.name)}</h1><p class="price big">${rPrice(r)}</p>${REF_NOTE}
             ${r.short ? `<p class="lead">${esc(r.short)}</p>` : ""}${String(r.desc || "").split(/\n+/).filter(Boolean).map(x => `<p>${esc(x)}</p>`).join("")}
             ${parts.length ? `<h3 style="margin-top:18px">What's inside</h3>
             <div class="inside">${[box, ...new Set(parts)].map(x => `<a href="${pUrl(x)}">${pic(x, x.icon || catIcon(x.cat))}<span>${esc(x.name)}</span></a>`).join("")}</div>` : ""}
@@ -262,7 +266,7 @@
       const cities = (D.rates || []).filter(r => !/^other/i.test(r.city)).map(r => r.city);
       return `<section class="page-head"><div class="wrap"><p class="eyebrow">Your basket</p><h1>${c.length ? "Checkout" : "Your basket"}</h1></div></section>
       <section style="padding-bottom:70px"><div class="wrap grid two checkout">
-        <div>${c.length ? c.map((i, n) => `<div class="line"><div><b>${esc(i.name)}</b><br><small class="muted">${esc(i.detail || "")}${i.hasPhoto && !photos[i.uid] ? ` <span class="warn">Photo lost after page reload — remove and add again.</span>` : ""}</small></div><div class="nowrap">${i.price ? rs(i.price) : "Rs 0000"} <button class="btn sm ghost" data-del="${n}">Remove</button></div></div>`).join("") : `<p class="muted">Your basket is empty. <a href="/boxes">See gift boxes</a>, <a href="/build">make your own box</a> or <a href="/customize">customize a gift</a>.</p>`}
+        <div>${c.length ? c.map((i, n) => `<div class="line"><div><b>${esc(i.name)}</b><br><small class="muted">${esc(i.detail || "")}${i.hasPhoto && !photos[i.uid] ? ` <span class="warn">Photo lost after page reload — remove and add again.</span>` : ""}</small></div><div class="nowrap">${rg(i.price, i.priceTo)} <button class="btn sm ghost" data-del="${n}">Remove</button></div></div>`).join("") : `<p class="muted">Your basket is empty. <a href="/boxes">See gift boxes</a>, <a href="/build">make your own box</a> or <a href="/customize">customize a gift</a>.</p>`}
           ${c.length ? `<form id="order" class="card" style="margin-top:26px" novalidate>
             <h3>Your details</h3>
             <div class="f2"><div class="field"><label for="o-name">Your name</label><input id="o-name" name="name" required autocomplete="name"></div>
@@ -278,26 +282,26 @@
             <div class="f2"><div class="field"><label for="o-date">Delivery date <small class="muted">(optional)</small></label><input id="o-date" type="date" name="date"></div>
             <div class="field"><label for="o-occ">Occasion</label><select id="o-occ" name="occasion"><option value="">Choose…</option><option>Birthday</option><option>Anniversary</option><option>Eid</option><option>Nikkah / Wedding</option><option>New baby</option><option>Thank you</option><option>Other</option></select></div></div>
             <div class="field"><label for="o-msg">Gift message card <small class="muted">(optional)</small></label><textarea id="o-msg" name="message" rows="2" maxlength="300"></textarea></div>
-            <label class="check"><input type="checkbox" name="secret"> Keep sender secret (the receiver won't be told who sent it)</label>
             <h3 style="margin-top:14px">Payment</h3>
             <div class="pay">${D.cod !== false ? `<label class="check"><input type="radio" name="payment" value="COD" checked> Cash on Delivery</label>` : ""}${D.bank ? `<label class="check"><input type="radio" name="payment" value="Bank" ${D.cod === false ? "checked" : ""}> Bank transfer <small class="muted">(we share the details after you order)</small></label>` : ""}</div>
             <div class="field"><label for="o-notes">Notes for us <small class="muted">(optional)</small></label><input id="o-notes" name="notes" maxlength="300"></div>
             <input name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
-            <button class="btn" id="placeBtn" style="margin-top:16px;width:100%">Place order</button><p class="warn" id="orderErr" role="alert"></p>
-            <p class="muted" style="font-size:.85rem;margin:6px 0 0">After you order, we call or WhatsApp you to confirm the details.</p></form>` : ""}
+            <button class="btn" id="placeBtn" style="margin-top:16px;width:100%">Send order on WhatsApp</button><p class="warn" id="orderErr" role="alert"></p>
+            <p class="muted" style="font-size:.85rem;margin:6px 0 0">We save your order and open WhatsApp with your full order written out. Press send, and we reply with the final price.</p></form>` : ""}
         </div>
         ${c.length ? `<aside class="sum" id="sum"></aside>` : ""}
       </div></section>`;
     },
 
     "/thanks": q => { meta("Thank you | Gift Haveli", "Order received.", "/thanks");
-      const id = q.get("id") || "", bank = sessionGet("gh_bank");
+      const id = q.get("id") || "", bank = sessionGet("gh_bank"), wa = sessionGet("gh_wa") || askWa(`Assalam o Alaikum Gift Haveli 🎁, I placed order ${id} on the website.`);
       return `<section class="block"><div class="wrap" style="text-align:center;max-width:640px">
       <p class="eyebrow">Order received</p><h1>Thank you!</h1><p>Your order number is</p><h2 class="order-no">${esc(id)}</h2>
-      <p>We have your order. We will call or WhatsApp you soon to confirm the details and the delivery date.</p>
+      <p>We saved your order. WhatsApp is opening with your full order. <b>Please press send</b> — we reply with the final price and confirm your design.</p>
+      <div class="actions" style="justify-content:center;margin:14px 0"><a class="btn" href="${esc(wa)}" rel="noopener">Send my order on WhatsApp</a></div>
       ${bank ? `<div class="card" style="text-align:left;margin:18px 0"><h3>Bank transfer details</h3><p style="white-space:pre-line">${esc(bank)}</p><p class="muted" style="font-size:.88rem">Please send a screenshot of the payment on WhatsApp with your order number.</p></div>` : ""}
       <p class="muted">Keep your order number to <a href="/track?id=${encodeURIComponent(id)}">track your gift</a>.</p>
-      <div class="actions" style="justify-content:center"><a class="btn ghost" href="${askWa(`Assalam o Alaikum Gift Haveli 🎁, I placed order ${id} on the website.`)}" target="_blank" rel="noopener">Message us on WhatsApp</a><a class="btn" href="/">Back to the shop</a></div></div></section>`; },
+      <div class="actions" style="justify-content:center"><a class="btn ghost" href="/">Back to the shop</a></div></div></section>`; },
 
     "/track": q => { meta("Track Your Order | Gift Haveli", "Track your Gift Haveli order with your order number.", "/track");
       return `<section class="page-head"><div class="wrap"><p class="eyebrow">Track order</p><h1>Where is my gift?</h1></div></section>
@@ -359,7 +363,7 @@
     <h2>Your choices</h2><p>You can ask us to show, correct or delete your information at any time: ${wa()} · ${mail}</p>`);
   infoPage("/terms", "Policies", "Terms & Conditions", "Terms for ordering customized gifts from Gift Haveli.", () => `${updated}
     <h2>Orders</h2><p>When you place an order, we confirm it with you on WhatsApp. Your order is final once we confirm it with you.</p>
-    <h2>Prices</h2><p>Prices are in Pakistani Rupees (PKR). If a product shows Rs 0000, its price is not set yet and we will tell you the price on WhatsApp before we confirm your order.</p>
+    <h2>Prices</h2><p>Prices are in Pakistani Rupees (PKR). Most prices are shown as a range (lowest to highest), because every gift is made to order. We tell you the final price on WhatsApp before we confirm your order. Pictures are for reference only, and the final product may look a little different.</p>
     <h2>Your content</h2><p>You must have the right to use any photo, name or text you send us. We do not print content that is hateful, offensive or that copies someone else's brand or artwork.</p>
     <h2>Product photos</h2><p>Photos on this website show examples. Every gift is handmade, so colours, flowers and packaging may look a little different.</p>
     <h2>Flowers</h2><p>We use high-quality artificial flowers so your gift stays beautiful.</p>
@@ -416,7 +420,7 @@
       if (p.custom === "photo" && !photo) return toast("Please upload a photo first");
       if (p.custom === "text" && !t) return toast("Please type the name or text first");
       const type = D.products.includes(p) ? "product" : "item";
-      addCart({ type, id: p.id, name: p.name, price: p.price, text: t, detail: [t && `Text: ${t}`, photo && "Photo added"].filter(Boolean).join(" · ") }, photo);
+      addCart({ type, id: p.id, name: p.name, price: p.price, priceTo: p.priceTo || p.price, text: t, detail: [t && `Text: ${t}`, photo && "Photo added"].filter(Boolean).join(" · ") }, photo);
     };
   }
 
@@ -514,14 +518,14 @@
     document.querySelectorAll("[data-minus]").forEach(b => b.onclick = () => { const id = b.dataset.minus, arr = B.addons.includes(id) ? B.addons : B.items; arr.splice(arr.lastIndexOf(id), 1); renderItems(); renderStage(); });
   }
   function renderStage() {
-    const box = byId(B.box), ids = bbAll(), parts = [box, ...ids.map(byId)], priced = parts.every(x => x && x.price), sub = parts.reduce((t, x) => t + ((x && x.price) || 0), 0);
+    const box = byId(B.box), ids = bbAll(), parts = [box, ...ids.map(byId)], priced = parts.every(x => x && x.price), sub = parts.reduce((t, x) => t + ((x && x.price) || 0), 0), subTo = parts.reduce((t, x) => t + ((x && (x.priceTo || x.price)) || 0), 0);
     const used = bbUsed(), cap = capOf(box), uniq = [...new Set(ids)];
     $("#stage").innerHTML = boxSvg(box, ids.slice(0, 12), ($("#boxText") || {}).value || "") +
       `<div class="space-meter"><div class="sm-top"><span>Space used</span><b>${used} / ${cap}</b></div><div class="sm-bar"><i style="width:${cap ? Math.min(100, used / cap * 100) : 0}%"></i></div>${used >= cap ? `<small>The box is full.</small>` : `<small>${cap - used} space left</small>`}</div>
-      <div class="total"><span>${esc(box.name)} · ${ids.length} item${ids.length === 1 ? "" : "s"}</span><b>${priced ? rs(sub) : "Rs 0000"}</b></div>
+      <div class="total"><span>${esc(box.name)} · ${ids.length} item${ids.length === 1 ? "" : "s"}</span><b>${priced ? rg(sub, subTo) : "Price on WhatsApp"}</b></div>
       ${uniq.length ? `<div class="chips-in">${uniq.map(id => { const n = ids.filter(x => x === id).length; return `<button data-rm="${id}">${n > 1 ? n + " × " : ""}${esc(byId(id).name)} ×</button>`; }).join("")}</div>` : `<p class="muted-l" style="margin:8px 0 0">Pick a category, then tap + to put items in the box.</p>`}`;
     document.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { const id = b.dataset.rm; B.items = B.items.filter(x => x !== id); B.addons = B.addons.filter(x => x !== id); renderItems(); renderStage(); });
-    B.total = sub; B.priced = priced;
+    B.total = sub; B.totalTo = subTo; B.priced = priced;
   }
 
   /* ---------- cart & order ---------- */
@@ -548,24 +552,13 @@
   };
   function renderSum() {
     const el = $("#sum"); if (!el) return;
-    const c = store.get(), sub = c.reduce((t, i) => t + (i.price || 0), 0), tbc = c.some(i => !i.price), city = ($("#o-city") || {}).value || "";
-    const off = disc ? Math.min(disc.amount, sub) : 0, del = c.length ? deliveryFor(city, sub - off) : 0;
-    el.innerHTML = `<h3>Order summary</h3><div class="row"><span>Items (${c.length})</span><span>${tbc ? (sub ? rs(sub) + " + to confirm" : "To confirm") : rs(sub)}</span></div>
-      ${off ? `<div class="row"><span>Discount ${esc(disc.code)}</span><span>− ${rs(off)}</span></div>` : ""}
+    const c = store.get(), lo = c.reduce((t, i) => t + (i.price || 0), 0), hi = c.reduce((t, i) => t + (i.priceTo || i.price || 0), 0), tbc = c.some(i => !i.price), city = ($("#o-city") || {}).value || "";
+    const del = c.length ? deliveryFor(city, lo) : 0;
+    el.innerHTML = `<h3>Order summary</h3><div class="row"><span>Items (${c.length})</span><span>${lo ? rg(lo, hi) + (tbc ? " + to confirm" : "") : "Price on WhatsApp"}</span></div>
       <div class="row"><span>Delivery${city ? " to " + esc(city) : ""}</span><span>${del ? rs(del) : "Free"}</span></div>
-      <hr style="border:0;border-top:1px solid rgba(106,27,46,.15)"><div class="row"><span>Total</span><span class="grand">${tbc ? "To confirm" : rs(sub - off + del)}</span></div>
-      ${tbc ? `<p class="muted" style="font-size:.85rem">Some prices are not set yet. We confirm them with you before we make your gift.</p>` : ""}
-      ${D.freeAbove && !tbc && sub - off < D.freeAbove ? `<p class="muted" style="font-size:.85rem">Free delivery on orders above ${rs(D.freeAbove)}.</p>` : ""}
-      <form id="discForm" class="disc"><input id="dcode" placeholder="Discount code" value="${esc(disc ? disc.code : "")}" autocapitalize="characters"><button class="btn sm ghost">${disc ? "Remove" : "Apply"}</button></form><p class="warn" id="dErr"></p>`;
-    $("#discForm").onsubmit = async e => {
-      e.preventDefault(); const err = $("#dErr");
-      if (disc) { disc = null; return renderSum(); }
-      const code = $("#dcode").value.trim(); if (!code) return;
-      err.textContent = "Checking…";
-      try { const j = await (await fetch(`${D.api}?action=discount&code=${encodeURIComponent(code)}&total=${sub}`)).json();
-        if (!j.ok) { err.textContent = j.error; return; } disc = { code: j.code, amount: j.amount }; renderSum(); }
-      catch (x) { err.textContent = "Could not check the code. Please try again."; }
-    };
+      <hr style="border:0;border-top:1px solid rgba(106,27,46,.15)">
+      <p class="muted" style="font-size:.88rem;margin:0">This is a price range. We tell you the final price on WhatsApp, after we check your design. You pay nothing now.</p>
+      ${REF_NOTE}`;
   }
   async function placeOrder(form) {
     const fd = Object.fromEntries(new FormData(form)), btn = $("#placeBtn"), err = $("#orderErr"), c = store.get();
@@ -573,19 +566,20 @@
     const miss = need.find(([k]) => !String(fd[k] || "").trim()); if (miss) { err.textContent = `Please fill in ${miss[1]}.`; form.querySelector(`[name="${miss[0]}"]`).focus(); return; }
     if (String(fd.phone).replace(/\D/g, "").length < 10) { err.textContent = "Please check your phone number."; form.phone.focus(); return; }
     if (c.some(i => i.hasPhoto && !photos[i.uid])) { err.textContent = "A photo was lost when the page reloaded. Please remove that item and add it again."; return; }
-    btn.disabled = true; btn.textContent = "Placing your order…"; err.textContent = "";
-    const body = { action: "order", website: fd.website || "", code: disc ? disc.code : "", form: { ...fd, secret: !!fd.secret },
+    btn.disabled = true; btn.textContent = "Sending your order…"; err.textContent = "";
+    const body = { action: "order", website: fd.website || "", form: { ...fd },
       items: c.map(i => i.type === "box" ? { type: "box", box: i.box, items: i.items, addons: i.addons, text: i.text, ready: i.ready }
         : { type: i.type || "product", id: i.id, text: i.text, photo: photos[i.uid] }) };
     try {
       const j = await (await fetch(D.api, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) })).json();
       if (!j.ok) throw new Error(j.error || "Order failed");
-      sessionSet("gh_bank", j.bankDetails || "");
+      sessionSet("gh_bank", j.bankDetails || ""); sessionSet("gh_wa", j.message ? `https://wa.me/${j.whatsapp || D.whatsapp}?text=${encodeURIComponent(j.message)}` : "");
       store.set([]); Object.keys(photos).forEach(k => delete photos[k]); disc = null;
       go(`/thanks?id=${encodeURIComponent(j.id)}`);
+      const wa = sessionGet("gh_wa"); if (wa) setTimeout(() => { location.href = wa; }, 1200);
     } catch (e) {
       err.textContent = (e && e.message && !/fetch|network|JSON/i.test(e.message)) ? e.message : "We couldn't reach our order system. Please try again, or message us on WhatsApp.";
-      btn.disabled = false; btn.textContent = "Place order";
+      btn.disabled = false; btn.textContent = "Send order on WhatsApp";
     }
   }
 
@@ -618,13 +612,13 @@
   function bind() {
     const ar = $("#addR"); if (ar) ar.onclick = () => {
       const r = readyList().find(x => x.id === ar.dataset.r), box = byId(r.box), parts = rParts(r), t = ($("#rbText") || {}).value || "";
-      addCart({ type: "box", ready: r.id, box: box.id, items: r.items.filter(id => D.fillers.some(f => f.id === id)), addons: r.items.filter(id => D.addons.some(f => f.id === id)), text: t, name: `${r.name} gift box`, price: rTotal(r), detail: [...[...new Set(parts)].map(x => { const n = parts.filter(y => y === x).length; return (n > 1 ? n + " × " : "") + x.name; }), t && `Message: ${t}`].filter(Boolean).join(", ") });
+      addCart({ type: "box", ready: r.id, box: box.id, items: r.items.filter(id => D.fillers.some(f => f.id === id)), addons: r.items.filter(id => D.addons.some(f => f.id === id)), text: t, name: `${r.name} gift box`, price: rTotal(r), priceTo: rTo(r), detail: [...[...new Set(parts)].map(x => { const n = parts.filter(y => y === x).length; return (n > 1 ? n + " × " : "") + x.name; }), t && `Message: ${t}`].filter(Boolean).join(", ") });
     };
     document.querySelectorAll("[data-cat]").forEach(b => b.onclick = () => { B.cat = b.dataset.cat; document.querySelectorAll("[data-cat]").forEach(x => x.classList.toggle("on", x === b)); renderItems(); $("#bbItems").scrollIntoView({ behavior: "smooth", block: "nearest" }); });
     const bt = $("#boxText"); if (bt) bt.oninput = renderStage;
     const ab = $("#addBox"); if (ab) ab.onclick = () => {
       const box = byId(B.box); if (!B.items.length) return toast("Add at least one item");
-      addCart({ type: "box", box: box.id, items: [...B.items], addons: [...B.addons], text: bt.value, name: `${box.name} gift box`, price: B.priced ? B.total : 0,
+      addCart({ type: "box", box: box.id, items: [...B.items], addons: [...B.addons], text: bt.value, name: `${box.name} gift box`, price: B.priced ? B.total : 0, priceTo: B.priced ? B.totalTo : 0,
         detail: [...[...new Set(bbAll())].map(id => { const n = bbAll().filter(x => x === id).length; return (n > 1 ? n + " × " : "") + byId(id).name; }), bt.value && `Text: ${bt.value}`].filter(Boolean).join(", ") });
     };
     document.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { const c = store.get(); const [gone] = c.splice(+b.dataset.del, 1); if (gone) delete photos[gone.uid]; store.set(c); route(false); });
