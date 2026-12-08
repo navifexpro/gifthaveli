@@ -1,0 +1,61 @@
+# Rebuilds the saved pages from the live Google Sheet and publishes the site.
+# Runs every 30 minutes, after every upload to main, and by hand (Actions > Build and publish > Run workflow).
+name: Build and publish
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install the page builder
+        run: npm install --prefix /tmp/builder jsdom@24 --no-audit --no-fund
+
+      - name: Rebuild pages from the live catalogue
+        env:
+          NODE_PATH: /tmp/builder/node_modules
+        run: node build/prerender.js
+
+      - name: Save changed pages to the repo
+        run: |
+          git config user.name "Gift Haveli Bot"
+          git config user.email "thegifthaveli@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "No page changes"; else git commit -m "Update pages from the sheet" && git pull --rebase && git push; fi
+
+      - name: Prepare site files
+        run: |
+          mkdir -p /tmp/site
+          rsync -a --exclude ".git" --exclude ".github" --exclude "build" --exclude "README.md" ./ /tmp/site/
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: /tmp/site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4
