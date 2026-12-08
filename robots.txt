@@ -4,4 +4,4 @@ Disallow: /admin/
 Disallow: /cart
 Disallow: /thanks
 
-Sitemap: https://gifthaveli.navifexpro.com/sitemap.xml
+Sitemap: https://gifthaveli.com/sitemap.xml

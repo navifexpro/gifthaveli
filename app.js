@@ -10,7 +10,7 @@
   const askWa = t => `https://wa.me/${D.whatsapp}?text=${encodeURIComponent(t)}`;
   const freeLine = () => D.freeAbove ? `Rs ${D.delivery} per order. Free on orders above ${rs(D.freeAbove)}.` : `Rs ${D.delivery} per order.`;
   const price = p => p && p.price ? rs(p.price) : "Rs 0000";
-  const SITE = "https://gifthaveli.navifexpro.com";
+  const SITE = "https://gifthaveli.com";
   // image ref: "p/..." = file on this site, anything else = Drive file ID shared by link
   const src = (ref, w = 900) => !ref ? "" : /^(p|assets)\//.test(ref) ? "/" + ref : /^https?:/.test(ref) ? ref : `https://lh3.googleusercontent.com/d/${ref}=w${w}`;
   const mainImg = x => x && x.gallery && x.gallery[0] ? src(x.gallery[0]) : "";
