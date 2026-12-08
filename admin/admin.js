@@ -4,6 +4,7 @@
   const D = window.GH, API = window.GH_DEV_API || D.api, $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)], root = $("#root");
   const esc = t => String(t == null ? "" : t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const rs = n => "Rs " + Number(n || 0).toLocaleString("en-PK");
+  const rg = (lo, hi) => lo ? rs(lo) + (hi > lo ? " – " + Number(hi).toLocaleString("en-PK") : "") : "";
   const src = (r, w = 400) => !r ? "" : /^(p|assets)\//.test(r) ? "/" + r : /^https?:/.test(r) ? r : `https://lh3.googleusercontent.com/d/${r}=w${w}`;
   const slug = t => String(t || "").toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const SITE = "https://gifthaveli.com";
@@ -188,7 +189,7 @@
   let OF = { tab: "All", q: "", pay: "" };
   const orderTable = (list, small) => list.length ? `<table><thead><tr><th>Order</th><th>Date</th><th>Customer</th>${small ? "" : `<th class="hide-m">City</th>`}<th class="r">Total</th><th class="hide-m">Payment</th><th>Status</th></tr></thead><tbody>
     ${list.map(o => `<tr data-o="${esc(o.id)}"><td class="nowrap"><b>${esc(o.id)}</b></td><td class="nowrap">${esc(String(o.date).replace(/ \d\d:\d\d$/, ""))}</td><td class="nm"><b>${esc(o.name)}</b><small>${esc(o.phone)}</small></td>
-      ${small ? "" : `<td class="hide-m">${esc(o.city)}</td>`}<td class="r nowrap">${rs(o.total)}</td><td class="hide-m">${badge(o.payment)}</td><td>${badge(o.status)}</td></tr>`).join("")}</tbody></table>`
+      ${small ? "" : `<td class="hide-m">${esc(o.city)}</td>`}<td class="r nowrap">${Number(o.total) ? rs(o.total) : `<span style="color:#a86a12">${esc(o.estimate || "To confirm")}</span>`}</td><td class="hide-m">${badge(o.payment)}</td><td>${badge(o.status)}</td></tr>`).join("")}</tbody></table>`
     : `<div class="empty"><b>No orders here yet</b>When customers order on the website, the orders show here and in the Google Sheet.</div>`;
   const bindOrderRows = () => $$("[data-o]").forEach(r => r.onclick = () => go("orders/" + r.dataset.o));
   function ordersList() {
@@ -224,14 +225,15 @@
         <button class="btn ghost" id="inv">Print invoice</button><button class="btn ghost" id="slip">Packing slip</button></div>
       <div class="two"><div>
         <div class="card"><h3>Items</h3><div class="lines">${esc(o.items)}</div>
-          <dl class="kv" style="margin-top:14px"><dt>Items</dt><dd>${Number(o.itemsTotal) || !/confirm/i.test(o.notes || "") ? rs(o.itemsTotal) : "To confirm"}</dd>${Number(o.discount) ? `<dt>Discount</dt><dd>− ${rs(o.discount)} ${o.code ? "(" + esc(o.code) + ")" : ""}</dd>` : ""}<dt>Delivery</dt><dd>${rs(o.delivery)}</dd><dt>Total</dt><dd style="font-size:1.1rem">${rs(o.total)}${/confirm/i.test(o.notes || "") ? " + items to confirm" : ""}</dd><dt>Payment</dt><dd>${esc(o.payMethod || "Cash on Delivery")}</dd></dl>
+          <dl class="kv" style="margin-top:14px">${o.estimate ? `<dt>Price range</dt><dd>${esc(o.estimate)}</dd>` : ""}<dt>Items</dt><dd>${Number(o.itemsTotal) ? rs(o.itemsTotal) : "To confirm"}</dd>${Number(o.discount) ? `<dt>Discount</dt><dd>− ${rs(o.discount)} ${o.code ? "(" + esc(o.code) + ")" : ""}</dd>` : ""}<dt>Delivery</dt><dd>${rs(o.delivery)}</dd><dt>Final price</dt><dd style="font-size:1.1rem">${Number(o.total) ? rs(o.total) : "Not set yet"}</dd><dt>Payment</dt><dd>${esc(o.payMethod || "Cash on Delivery")}</dd></dl>
           ${o.notes ? `<p class="note info" style="margin:14px 0 0">${esc(o.notes)}</p>` : ""}${o.photos ? `<p style="margin:12px 0 0"><b>Customer photos:</b><br>${String(o.photos).split("\n").map((l, i) => `<a href="${esc(l)}" target="_blank" rel="noopener">Photo ${i + 1}</a>`).join(" · ")}</p>` : ""}</div>
-        <div class="card"><h3>Gift details</h3><dl class="kv"><dt>Occasion</dt><dd>${esc(o.occasion || "—")}</dd><dt>Gift message</dt><dd>${esc(o.message || "—")}</dd><dt>Custom text</dt><dd>${esc(o.custom || "—")}</dd><dt>Keep sender secret</dt><dd>${o.secret === "Y" ? "Yes" : "No"}</dd><dt>Delivery date</dt><dd>${esc(o.deliveryDate || "Any time")}</dd></dl></div>
+        <div class="card"><h3>Gift details</h3><dl class="kv"><dt>Occasion</dt><dd>${esc(o.occasion || "—")}</dd><dt>Gift message</dt><dd>${esc(o.message || "—")}</dd><dt>Custom text</dt><dd>${esc(o.custom || "—")}</dd><dt>Delivery date</dt><dd>${esc(o.deliveryDate || "Any time")}</dd></dl></div>
         <div class="card"><h3>History</h3><ul class="timeline">${hist.length ? hist.map(h => { const [t, ...m] = h.split(" — "); return `<li><b>${esc(m.join(" — "))}</b><br>${esc(t)}</li>`; }).join("") : `<li>No changes yet.</li>`}</ul></div>
       </div><div>
         <div class="card"><h3>Update order</h3><div class="steps">${steps.map((s, i) => `<span class="${i < at ? "done" : i === at ? "now" : ""}">${s}</span>`).join("")}</div>
           <label class="f">Order status<select id="ust">${ORDER_ST.map(s => `<option ${o.status === s ? "selected" : ""}>${s}</option>`).join("")}</select></label>
           <label class="f">Payment<select id="upy">${PAY_ST.map(s => `<option ${o.payment === s ? "selected" : ""}>${s}</option>`).join("")}</select></label>
+          <label class="f">Final price agreed on WhatsApp <small>(with delivery)</small><div class="pre"><span>Rs</span><input id="ufp" inputmode="numeric" value="${Number(o.total) || ""}" placeholder="e.g. 3500"></div></label>
           <label class="f">Courier and tracking number<input id="ucr" value="${esc(o.courier || "")}" placeholder="e.g. TCS 123456789"></label>
           <label class="f">Note for the history <small>(optional)</small><input id="unt" placeholder="e.g. Called the customer, confirmed address"></label>
           <label class="f">Private notes <small>(only you see these)</small><textarea id="uin" style="min-height:70px">${esc(o.internal || "")}</textarea></label>
@@ -242,7 +244,7 @@
       </div></div>`);
     $("#usave").onclick = async () => {
       const b = $("#usave"); busy(b, true);
-      const j = await post("admin_order_update", { id: o.id, status: $("#ust").value, payment: $("#upy").value, courier: $("#ucr").value, internal: $("#uin").value, note: $("#unt").value });
+      const j = await post("admin_order_update", { id: o.id, status: $("#ust").value, payment: $("#upy").value, final: $("#ufp").value.replace(/[^\d]/g, ""), courier: $("#ucr").value, internal: $("#uin").value, note: $("#unt").value });
       busy(b, false, "Save changes");
       if (!j.ok) return toast(j.error, true);
       Object.assign(o, j.order); toast("Order updated"); orderView(o.id);
@@ -256,8 +258,8 @@
       .g{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:20px 0}.g h3{font-size:12px;text-transform:uppercase;color:#8a7768;margin:0 0 6px}pre{white-space:pre-wrap;font-family:inherit;line-height:1.6;background:#faf3e7;padding:14px;border-radius:8px}
       table{width:100%;border-collapse:collapse;margin-top:12px}td{padding:6px 0}td.r{text-align:right}.t td{border-top:2px solid #2B0F17;font-weight:bold;font-size:17px}.f{margin-top:30px;font-size:12px;color:#8a7768;text-align:center}</style></head><body>
       <div class="h"><img src="${location.origin}/logo.svg" alt="Gift Haveli"><div style="text-align:right"><h1>${invoice ? "Invoice" : "Packing slip"}</h1><div>${esc(o.id)}<br>${esc(String(o.date).replace(/ \d\d:\d\d$/, ""))}</div></div></div>
-      <div class="g"><div><h3>${invoice ? "Bill to" : "From"}</h3>${o.secret === "Y" && !invoice ? "A well-wisher" : `${esc(o.name)}<br>${esc(o.phone)}${o.email ? "<br>" + esc(o.email) : ""}`}</div><div><h3>Deliver to</h3>${esc(o.recName)}<br>${esc(o.recPhone)}<br>${esc(o.address)}<br>${esc(o.city)}</div></div>
-      <h3 style="font-size:12px;text-transform:uppercase;color:#8a7768">Items</h3><pre>${esc(invoice ? o.items : String(o.items).replace(/ — (Rs [\d,]+|price to confirm)/g, ""))}</pre>
+      <div class="g"><div><h3>${invoice ? "Bill to" : "From"}</h3>${esc(o.name)}<br>${esc(o.phone)}${o.email ? "<br>" + esc(o.email) : ""}</div><div><h3>Deliver to</h3>${esc(o.recName)}<br>${esc(o.recPhone)}<br>${esc(o.address)}<br>${esc(o.city)}</div></div>
+      <h3 style="font-size:12px;text-transform:uppercase;color:#8a7768">Items</h3><pre>${esc(invoice ? o.items : String(o.items).replace(/ — (Rs [\d,]+( – [\d,]+)?|price (to confirm|on WhatsApp))/g, ""))}</pre>
       ${o.message ? `<p><b>Gift message:</b> ${esc(o.message)}</p>` : ""}
       ${invoice ? `<table><tr><td>Items</td><td class="r">${rs(o.itemsTotal)}</td></tr>${Number(o.discount) ? `<tr><td>Discount ${esc(o.code || "")}</td><td class="r">− ${rs(o.discount)}</td></tr>` : ""}<tr><td>Delivery</td><td class="r">${rs(o.delivery)}</td></tr><tr class="t"><td>Total</td><td class="r">${rs(o.total)}</td></tr></table><p>Payment: ${esc(o.payMethod || "Cash on Delivery")} · ${esc(o.payment)}</p>` : ""}
       <div class="f">Gift Haveli · gifthaveli.com · WhatsApp 0313-0111349 · Gifts that feel like home.</div><script>onload=()=>setTimeout(()=>print(),300)<\/script></body></html>`);
@@ -290,7 +292,7 @@
         ${list.map(x => `<tr data-p="${x.id}" class="${sel.has(x.id) ? "sel" : ""}"><td class="ck"><input type="checkbox" data-ck="${x.id}" ${sel.has(x.id) ? "checked" : ""}></td><td>${pic(x)}</td>
           <td class="nm"><b>${esc(x.name)}</b><small>${esc(x.id)} · ${esc(x.cat)}${x.stock === "out" ? " · <span style='color:#a3281f'>Out of stock</span>" : ""}</small></td>
           <td class="hide-m"><div class="chipset">${x.inCustom ? `<span class="chip">Customized</span>` : ""}${x.inBox ? `<span class="chip">Make Your Box</span>` : ""}</div></td>
-          <td class="hide-m">${x.inBox ? `<span class="pts">${PTS[x.space] ?? 2}</span>` : "—"}</td><td class="r nowrap">${x.price ? rs(x.price) : `<span style="color:#a86a12">No price</span>`}</td><td>${badge(x.status)}</td></tr>`).join("")}</tbody></table>
+          <td class="hide-m">${x.inBox ? `<span class="pts">${PTS[x.space] ?? 2}</span>` : "—"}</td><td class="r nowrap">${x.price ? rg(x.price, x.priceTo) : `<span style="color:#a86a12">No price</span>`}</td><td>${badge(x.status)}</td></tr>`).join("")}</tbody></table>
         <div class="pager">${list.length} products</div>` : `<div class="empty"><b>No products found</b>Try another filter, or add a product.</div>`}</div>`);
     $$("[data-st]").forEach(b => b.onclick = () => { PF.status = b.dataset.st; PF.sel.clear(); productsList(); });
     $("#pq").oninput = e => { PF.q = e.target.value; clearTimeout(productsList.t); productsList.t = setTimeout(() => { productsList(); const i = $("#pq"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 300); };
@@ -333,7 +335,8 @@
             <label class="f">Description <small>— the full paragraph on the product page. Write it for people first; mention what it is, who it is for and the occasion. This also helps Google.</small><span class="count" id="dc"></span><textarea data-k="desc" style="min-height:160px">${esc(E.desc)}</textarea></label></div>
           <div class="card"><h3>Photos</h3><p class="hint">The first photo is the main one. JPG or PNG, up to 8 MB. Square photos look best.</p><div class="media" id="media"></div><input type="file" id="up" accept="image/jpeg,image/png,image/webp" multiple hidden></div>
           <div class="card"><h3>Pricing</h3><div class="g3">
-            <label class="f">Price<div class="pre"><span>Rs</span><input data-k="price" inputmode="numeric" value="${E.price || ""}" placeholder="Not set"></div><small>Empty = shows "Rs 0000" and we confirm the price on WhatsApp.</small></label>
+            <label class="f">Lowest price<div class="pre"><span>Rs</span><input data-k="price" inputmode="numeric" value="${E.price || ""}" placeholder="Not set"></div><small>Empty = "Price on WhatsApp".</small></label>
+            <label class="f">Highest price<div class="pre"><span>Rs</span><input data-k="priceTo" inputmode="numeric" value="${E.priceTo || ""}" placeholder="Same as lowest"></div><small>Shown as "Rs lowest – highest".</small></label>
             <label class="f">Compare-at price<div class="pre"><span>Rs</span><input data-k="compare" inputmode="numeric" value="${E.compare || ""}" placeholder="Not set"></div><small>Old price, shown crossed out.</small></label>
             <label class="f">Cost <small>(only you see it)</small><div class="pre"><span>Rs</span><input data-k="cost" inputmode="numeric" value="${E.cost || ""}" placeholder="Not set"></div><small id="margin"></small></label></div></div>
           ${box ? `<div class="card"><h3>Box space</h3><p class="hint">How much the box can hold. Items use points: Small = 1, Medium = 2, Large = 4. Example: a box with 8 points holds 4 medium items, or 2 large ones, or 8 small ones.</p>
@@ -385,7 +388,7 @@
         const k = el.dataset.k, ev = el.type === "checkbox" || el.tagName === "SELECT" ? "change" : "input";
         el.addEventListener(ev, () => {
           let v = el.type === "checkbox" ? el.checked : el.value;
-          if (["price", "compare", "cost", "cap", "max"].includes(k)) v = Number(String(v).replace(/[^\d.]/g, "")) || 0;
+          if (["price", "priceTo", "compare", "cost", "cap", "max"].includes(k)) v = Number(String(v).replace(/[^\d.]/g, "")) || 0;
           if (k === "inBox2") { E.inBox = v; const x = $('[data-k="inBox"]'); if (x) x.checked = v; $("#boxset").hidden = !v; }
           else E[k] = v;
           if (k === "inBox") { const x = $('[data-k="inBox2"]'); if (x) x.checked = v; $("#boxset").hidden = !v; }
@@ -417,7 +420,7 @@
       if (!E.name.trim()) return toast("Please add a title", true);
       if (E.status === "Active" && !E.gallery.length && !confirm("This has no photo. Make it active anyway?")) return;
       const b = $("#sbSave"); busy(b, true);
-      const p = { id: E.id, type: box ? "box" : "product", name: E.name, short: E.short, desc: E.desc, price: E.price, compare: E.compare, cost: E.cost, status: E.status, stock: E.stock === "out" ? "Out" : "In",
+      const p = { id: E.id, type: box ? "box" : "product", name: E.name, short: E.short, desc: E.desc, price: E.price, priceTo: E.priceTo, compare: E.compare, cost: E.cost, status: E.status, stock: E.stock === "out" ? "Out" : "In",
         tags: E.tags, size: E.size, drive: E.drive, notes: E.notes, gallery: E.gallery, seoTitle: E.seoTitle, seoDesc: E.seoDesc, slug: E.slug };
       if (box) { p.cap = E.cap; p.cat = E.cat || "Boxes"; p.inBox = false; p.inCustom = false; }
       else { p.cat = E.cat; p.custom = E.custom; p.inBox = E.inBox; p.inCustom = E.inCustom; p.space = E.space; p.max = E.max; p.only = E.only; }
@@ -446,7 +449,7 @@
       <div class="note info">Each box has <b>space points</b>. In Make Your Box, items use space: Small = 1, Medium = 2, Large = 4. The customer cannot add more than the box holds. Please check these numbers against your real boxes.</div>
       <div class="tbl"><table><thead><tr><th></th><th>Box</th><th>Space</th><th class="hide-m">Fits about</th><th class="r">Price</th><th>Status</th></tr></thead><tbody>
       ${list.map(x => `<tr data-b="${x.id}"><td>${pic(x)}</td><td class="nm"><b>${esc(x.name)}</b><small>${esc(x.id)}${x.size ? " · " + esc(x.size) + " in" : ""}</small></td><td><span class="pts">${x.cap}</span> points</td>
-        <td class="hide-m">${x.cap} small · ${Math.floor(x.cap / 2)} medium · ${Math.floor(x.cap / 4)} large</td><td class="r">${x.price ? rs(x.price) : `<span style="color:#a86a12">No price</span>`}</td><td>${badge(x.status)}</td></tr>`).join("")}</tbody></table></div>`);
+        <td class="hide-m">${x.cap} small · ${Math.floor(x.cap / 2)} medium · ${Math.floor(x.cap / 4)} large</td><td class="r">${x.price ? rg(x.price, x.priceTo) : `<span style="color:#a86a12">No price</span>`}</td><td>${badge(x.status)}</td></tr>`).join("")}</tbody></table></div>`);
     $$("[data-b]").forEach(r => r.onclick = () => go("boxes/" + r.dataset.b));
   }
 
@@ -486,6 +489,7 @@
           <div class="card"><h3>Status</h3><select data-k="status">${["Active", "Draft", "Archived"].map(s => `<option ${E.status === s ? "selected" : ""}>${s}</option>`).join("")}</select></div>
           <div class="card"><h3>Price</h3><label class="f">Fixed price <small>(empty = box + items added up)</small><div class="pre"><span>Rs</span><input data-k="price" inputmode="numeric" value="${E.price || ""}"></div></label>
             <p class="hint" style="margin:0 0 10px">Added up now: ${auto ? rs(auto) : "some items have no price yet"}</p>
+            <label class="f">Highest price <small>(with a fixed price)</small><div class="pre"><span>Rs</span><input data-k="priceTo" inputmode="numeric" value="${E.priceTo || ""}"></div></label>
             <label class="f">Compare-at price<div class="pre"><span>Rs</span><input data-k="compare" inputmode="numeric" value="${E.compare || ""}"></div></label></div>
           ${isNew ? "" : `<div class="card"><button class="btn danger" id="arch" style="width:100%">${E.status === "Archived" ? "Bring back (make draft)" : "Archive gift box"}</button></div>`}
         </div></div>`);
@@ -497,7 +501,7 @@
     };
     function bind() {
       media();
-      $$("[data-k]").forEach(el => el.addEventListener(el.tagName === "SELECT" ? "change" : "input", () => { let v = el.value; if (["price", "compare"].includes(el.dataset.k)) v = Number(String(v).replace(/[^\d.]/g, "")) || 0; E[el.dataset.k] = v; setDirty(save); if (el.dataset.k === "box") render(); }));
+      $$("[data-k]").forEach(el => el.addEventListener(el.tagName === "SELECT" ? "change" : "input", () => { let v = el.value; if (["price", "priceTo", "compare"].includes(el.dataset.k)) v = Number(String(v).replace(/[^\d.]/g, "")) || 0; E[el.dataset.k] = v; setDirty(save); if (el.dataset.k === "box") render(); }));
       $$("[data-inc]").forEach(b => b.onclick = () => { E.items.push(b.dataset.inc); setDirty(save); render(); });
       $$("[data-dec]").forEach(b => b.onclick = () => { const i = E.items.lastIndexOf(b.dataset.dec); if (i >= 0) E.items.splice(i, 1); setDirty(save); render(); });
       $("#pf").oninput = e => { filt = e.target.value; clearTimeout(bind.t); bind.t = setTimeout(() => { render(); const i = $("#pf"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 250); };
@@ -512,7 +516,7 @@
       if (!E.name.trim()) return toast("Please add a name", true);
       const bx = byId(E.box); if (bx && used() > bx.cap && !confirm(`These items need ${used()} points but the box holds ${bx.cap}. Save anyway?`)) return;
       const b = $("#sbSave"); busy(b, true);
-      const j = await post("admin_save_ready", { r: { id: E.id, name: E.name, box: E.box, items: E.items, price: E.price, compare: E.compare, status: E.status, short: E.short, desc: E.desc, gallery: E.gallery, seoTitle: E.seoTitle, seoDesc: E.seoDesc, slug: E.slug } });
+      const j = await post("admin_save_ready", { r: { id: E.id, name: E.name, box: E.box, items: E.items, price: E.price, priceTo: E.priceTo, compare: E.compare, status: E.status, short: E.short, desc: E.desc, gallery: E.gallery, seoTitle: E.seoTitle, seoDesc: E.seoDesc, slug: E.slug } });
       busy(b, false, "Save"); if (!j.ok) return toast(j.error, true);
       clean(); toast("Saved"); await load(true); go("giftboxes/" + j.id);
     }
