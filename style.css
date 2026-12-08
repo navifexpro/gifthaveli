@@ -203,3 +203,28 @@ a.prod{text-decoration:none;color:inherit}
 .big-cat b{font-family:Fraunces,serif;font-size:clamp(1.5rem,3vw,2.2rem);font-weight:600}
 .big-cat small{font-size:1rem;color:#EADBC0}
 @media (max-width:640px){.two-cats{grid-template-columns:1fr}.big-cat{aspect-ratio:4/3}}
+/* v12: compare price, box space, checkout */
+s.was{color:var(--muted);font-weight:400;font-size:.85em;margin-right:4px}
+.lead{font-size:1.05rem;font-weight:500}
+.nowrap{white-space:nowrap}
+.bb-item{cursor:default}
+.bb-item.off{opacity:.55}
+.bb-item em{font-style:normal;font-size:.78rem;color:#a3281f;font-weight:600}
+.bb-q{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.bb-q b{min-width:18px;text-align:center;color:var(--maroon)}
+.bb-q button{width:32px;height:32px;border-radius:50%;border:1.5px solid var(--gold);background:#fff;color:var(--maroon);font:700 1.05rem "DM Sans";cursor:pointer;display:grid;place-items:center}
+.bb-q button:hover{background:var(--maroon);color:var(--cream);border-color:var(--maroon)}
+.bb-q button:disabled{opacity:.35;cursor:not-allowed;background:#fff;color:var(--maroon);border-color:var(--gold)}
+.space-meter{margin-top:12px}
+.space-meter .sm-top{display:flex;justify-content:space-between;font-size:.9rem}
+.space-meter .sm-top b{color:var(--gold-l)}
+.space-meter .sm-bar{height:10px;border-radius:999px;background:rgba(255,255,255,.14);overflow:hidden;margin:6px 0 4px}
+.space-meter .sm-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--gold),var(--gold-l));transition:width .25s}
+.space-meter small{opacity:.75;font-size:.8rem}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+@media(max-width:640px){.f2{grid-template-columns:1fr}}
+.checkout .sum{position:sticky;top:90px}
+.sum h3{margin-top:0}
+.disc{display:flex;gap:8px;margin-top:14px}.disc input{flex:1;min-width:0;text-transform:uppercase}
+.pay{display:grid;gap:2px;margin-bottom:10px}
+.order-no{font-size:2rem;letter-spacing:.06em;color:var(--maroon)}

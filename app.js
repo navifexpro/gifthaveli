@@ -9,7 +9,8 @@
   const catIcon = c => D.catIcons[c] || "box";
   const askWa = t => `https://wa.me/${D.whatsapp}?text=${encodeURIComponent(t)}`;
   const freeLine = () => D.freeAbove ? `Rs ${D.delivery} per order. Free on orders above ${rs(D.freeAbove)}.` : `Rs ${D.delivery} per order.`;
-  const price = p => p && p.price ? rs(p.price) : "Rs 0000";
+  const price = p => p && p.price ? (p.compare > p.price ? `<s class="was">${rs(p.compare)}</s> ` : "") + rs(p.price) : "Rs 0000";
+  const PTS = { S: 1, M: 2, L: 4, "0": 0 }, ptsOf = x => x ? (x.pts != null ? x.pts : (PTS[x.space] ?? 2)) : 0, capOf = b => b ? (b.cap || b.slots || 8) : 0;
   const SITE = "https://gifthaveli.com";
   // image ref: "p/..." = file on this site, anything else = Drive file ID shared by link
   const src = (ref, w = 900) => !ref ? "" : /^(p|assets)\//.test(ref) ? "/" + ref : /^https?:/.test(ref) ? ref : `https://lh3.googleusercontent.com/d/${ref}=w${w}`;
@@ -30,15 +31,16 @@
   // simple (non-customized) items: offered in Make Your Box, not on the Customize pages
   const SIMPLE = /^(eatables|flowers|apparels|extras|add-ons?)$/i;
   const byId = id => all().find(x => x.id === id);
-  const pslug = p => slug(p.name) + (all().filter(x => slug(x.name) === slug(p.name)).length > 1 ? "-" + p.id.toLowerCase() : "");
+  const pslug = p => p.slug || (slug(p.name) + (all().filter(x => slug(x.name) === slug(p.name)).length > 1 ? "-" + p.id.toLowerCase() : "")); // same rule as before, so old links keep working
   const pUrl = p => "/product/" + pslug(p);
-  const rUrl = r => "/ready/" + slug(r.name);
+  const rslug = r => r.slug || slug(r.name), rUrl = r => "/ready/" + rslug(r);
   const bUrl = b => "/box/" + pslug(b);
   const readyList = () => (D.ready || []).filter(r => D.boxes.some(b => b.id === r.box));
   const rParts = r => r.items.map(byId).filter(Boolean);
-  const rTotal = r => { const xs = [byId(r.box), ...rParts(r)]; return xs.every(x => x && x.price) ? xs.reduce((s, x) => s + x.price, 0) : 0; };
+  const rTotal = r => { if (r.price) return r.price; const xs = [byId(r.box), ...rParts(r)]; return xs.every(x => x && x.price) ? xs.reduce((s, x) => s + x.price, 0) : 0; };
+  const inCustom = p => p.inCustom !== undefined ? p.inCustom : !SIMPLE.test(p.cat);
   const customLabel = c => ({ photo: "Add a photo", text: "Add a name", both: "Photo + name", none: "Ready to gift" })[c] || "Gift";
-  const descFor = p => p.desc || ({
+  const descFor = p => p.desc || p.short || ({
     photo: `Upload your photo and we print it on your ${p.name.toLowerCase()}. You will see a preview before you order.`,
     text: `Add a name or short message and we make your ${p.name.toLowerCase()} just for them. You will see a preview before you order.`,
     both: `Add a photo, a name or a short message and we make your ${p.name.toLowerCase()} just for them. You will see a preview before you order.`,
@@ -61,18 +63,18 @@
   }
   const crumbs = list => ({ "@type": "BreadcrumbList", itemListElement: list.map(([n, u], i) => ({ "@type": "ListItem", position: i + 1, name: n, item: SITE + u })) });
   const productLd = (p, url) => ({ "@context": "https://schema.org", "@graph": [{
-    "@type": "Product", name: p.name, sku: p.id, category: p.cat, description: descFor(p), image: (p.gallery || []).map(g => { const u = src(g); return u.startsWith("http") ? u : SITE + u; }),
+    "@type": "Product", name: p.name, sku: p.id, category: p.cat, description: p.seoDesc || descFor(p), image: (p.gallery || []).map(g => { const u = src(g); return u.startsWith("http") ? u : SITE + u; }),
     brand: { "@type": "Brand", name: "Gift Haveli" },
-    ...(p.price ? { offers: { "@type": "Offer", priceCurrency: "PKR", price: p.price, availability: "https://schema.org/InStock", url: SITE + url } } : {})
+    ...(p.price ? { offers: { "@type": "Offer", priceCurrency: "PKR", price: p.price, availability: p.stock === "out" ? "https://schema.org/OutOfStock" : "https://schema.org/InStock", url: SITE + url } } : {})
   }, crumbs([["Home", "/"], ["Customize", "/customize"], ...(p.cat ? [[p.cat, "/category/" + slug(p.cat)]] : []), [p.name, url]])] });
 
   /* ---------- cards ---------- */
   const card = (p, tag) => `<a class="prod" href="${pUrl(p)}"><div class="ph">${pic(p, catIcon(p.cat))}</div><div class="in">
-    <span class="tag">${esc(tag || p.cat || customLabel(p.custom))}</span><h3>${esc(p.name)}</h3><span class="price">${price(p)}</span>
+    <span class="tag">${p.stock === "out" ? "Out of stock" : esc(tag || p.cat || customLabel(p.custom))}</span><h3>${esc(p.name)}</h3><span class="price">${price(p)}</span>
     <span class="btn sm" style="margin-top:auto">${p.custom === "none" ? "View" : "Customize"}</span></div></a>`;
   const rCard = r => `<a class="prod" href="${rUrl(r)}"><div class="ph">${r.gallery && r.gallery[0] ? `<img src="${src(r.gallery[0])}" alt="${esc(r.name)} gift box" loading="lazy">` : boxSvg(byId(r.box), r.items)}</div><div class="in">
-    <span class="tag">Gift box</span><h3>${esc(r.name)}</h3><p class="muted" style="font-size:.88rem;margin:0">${esc(rParts(r).length ? rParts(r).map(x => x.name).join(", ") : (r.desc || ""))}</p>
-    <span class="price">${rTotal(r) ? rs(rTotal(r)) : "Rs 0000"}</span><span class="btn sm" style="margin-top:auto">View box</span></div></a>`;
+    <span class="tag">Gift box</span><h3>${esc(r.name)}</h3><p class="muted" style="font-size:.88rem;margin:0">${esc(r.short || (rParts(r).length ? [...new Set(rParts(r).map(x => x.name))].join(", ") : (r.desc || "")))}</p>
+    <span class="price">${rTotal(r) ? (r.compare > rTotal(r) ? `<s class="was">${rs(r.compare)}</s> ` : "") + rs(rTotal(r)) : "Rs 0000"}</span><span class="btn sm" style="margin-top:auto">View box</span></div></a>`;
   const loading = () => `<p class="muted">${loadErr || "Loading…"}</p>`;
 
   /* ---------- box drawing (top view, items inside) ---------- */
@@ -140,14 +142,14 @@
         <div class="grid three" style="margin-top:28px">
           <div class="card"><h3>Delivery all over Pakistan</h3><p>${freeLine()}</p></div>
           <div class="card"><h3>Keep it a surprise</h3><p>Tick "keep sender secret" and we won't reveal who sent it.</p></div>
-          <div class="card"><h3>Track every step</h3><p>Use your Order ID to see when it's made, shipped and delivered.</p></div>
+          <div class="card"><h3>Track every step</h3><p>Use your order number to see when it's made, shipped and delivered.</p></div>
         </div></div></section>
 `;
     },
 
     "/customize": (q, rest) => {
       const cat = rest[0] || "all", c = D.categories.find(x => x.id === cat);
-      const list = D.products.filter(p => !SIMPLE.test(p.cat) && (cat === "all" || slug(p.cat) === cat));
+      const list = D.products.filter(p => inCustom(p) && (cat === "all" || slug(p.cat) === cat));
       const name = c ? c.name : "Customized gifts";
       meta(c ? `${c.name} — Customized ${c.name} in Pakistan | Gift Haveli` : "Customized Gifts in Pakistan — Mugs, Frames, Lamps & More | Gift Haveli",
         c ? `Customized ${c.name.toLowerCase()} with your name or photo. See a preview before you order. Delivery all over Pakistan.` : "Customized mugs, frames, lamps, cushions, jewellery, Nikkah items and more. Add a name or photo, see a preview, and we deliver all over Pakistan.",
@@ -163,7 +165,7 @@
       const p = all().find(x => pslug(x) === rest[0]);
       if (!p) return ready ? notFound() : `<section class="page-head"><div class="wrap">${loading()}</div></section>`;
       const url = pUrl(p);
-      meta(`${p.name}${p.custom !== "none" ? " — Customized" : ""} | Gift Haveli Pakistan`, descFor(p).slice(0, 155), url, productLd(p, url), mainImg(p));
+      meta(p.seoTitle || `${p.name}${p.custom !== "none" ? " — Customized" : ""} | Gift Haveli Pakistan`, (p.seoDesc || p.short || descFor(p)).slice(0, 160), url, productLd(p, url), mainImg(p));
       const g = (p.gallery || []).length ? p.gallery : [];
       const custom = p.custom !== "none";
       return `<section class="pdp"><div class="wrap">
@@ -177,7 +179,7 @@
             <span class="tag">${esc(p.cat || "")}</span><h1>${esc(p.name)}</h1>
             <p class="price big">${price(p)}</p>
             ${p.size ? `<p class="muted">Size: ${esc(p.size)} inches</p>` : ""}
-            <p>${esc(descFor(p))}</p>
+            ${p.short && p.desc ? `<p class="lead">${esc(p.short)}</p>` : ""}${descFor(p).split(/\n+/).map(t => `<p>${esc(t)}</p>`).join("")}
             ${custom ? `<div class="custom card">
               <h3>Customize it</h3>
               ${p.custom === "photo" || p.custom === "both" ? `<div class="field"><label for="ph">Upload a photo</label><input type="file" id="ph" accept="image/*"><span class="warn" id="pw"></span></div>` : ""}
@@ -185,7 +187,7 @@
               <p class="eyebrow" style="margin:6px 0">Your preview</p>
               <canvas id="cv" width="800" height="800" aria-label="Preview of your customized ${esc(p.name)}"></canvas>
               <p class="muted" style="font-size:.82rem;margin-top:6px">Preview only. The Gift Haveli mark is not printed on your gift.</p></div>` : ""}
-            <div class="actions" style="margin-top:16px"><button class="btn" id="addP">Add to basket</button>
+            <div class="actions" style="margin-top:16px">${p.stock === "out" ? `<button class="btn" disabled>Out of stock</button>` : `<button class="btn" id="addP">Add to basket</button>`}
               <a class="btn ghost" target="_blank" rel="noopener" id="waP" href="${askWa(`Assalam o Alaikum Gift Haveli 🎁, I want to order ${p.name} (${p.id}).`)}">Order on WhatsApp</a></div>
             <ul class="perks"><li>Delivery all over Pakistan</li><li>Overseas orders welcome</li><li>Preview before you order</li></ul>
           </div></div>
@@ -201,20 +203,20 @@
         <section style="padding-bottom:70px"><div class="wrap"><div class="grid prods">${readyList().length ? readyList().map(rCard).join("") : loading()}</div>
         <p style="margin-top:26px"><a class="btn" href="/build">Or make your own box</a></p></div></section>`;
       }
-      const r = readyList().find(x => slug(x.name) === rest[0]);
+      const r = readyList().find(x => rslug(x) === rest[0]);
       if (!r) return ready ? notFound() : `<section class="page-head"><div class="wrap">${loading()}</div></section>`;
       const box = byId(r.box), parts = rParts(r), url = rUrl(r), t = rTotal(r);
-      meta(`${r.name} Gift Box | Gift Haveli Pakistan`, (r.desc || `${r.name} gift box with ${parts.map(x => x.name).join(", ")}.`).slice(0, 155), url,
+      meta(r.seoTitle || `${r.name} Gift Box | Gift Haveli Pakistan`, (r.seoDesc || r.short || r.desc || `${r.name} gift box with ${parts.map(x => x.name).join(", ")}.`).slice(0, 160), url,
         { "@context": "https://schema.org", "@graph": [{ "@type": "Product", name: r.name + " Gift Box", sku: r.id, description: r.desc, brand: { "@type": "Brand", name: "Gift Haveli" }, image: (r.gallery || []).map(g => SITE + src(g)) }, crumbs([["Home", "/"], ["Gift Boxes", "/boxes"], [r.name, url]])] }, r.gallery && r.gallery[0] ? src(r.gallery[0]) : "");
       const g = r.gallery || [];
       return `<section class="pdp"><div class="wrap"><nav class="crumbs"><a href="/">Home</a> / <a href="/boxes">Gift Boxes</a></nav>
         <div class="pdp-grid">
           <div class="gal"><div class="gal-main">${g.length ? `<img id="galMain" src="${src(g[0], 1200)}" alt="${esc(r.name)} gift box with items inside">` : boxSvg(box, r.items)}</div>
             <div class="gal-thumbs">${g.map((x, i) => `<button class="${i ? "" : "on"}" data-g="${esc(src(x, 1200))}"><img src="${src(x, 300)}" alt="" loading="lazy"></button>`).join("")}</div></div>
-          <div class="pdp-info"><span class="tag">Gift box</span><h1>${esc(r.name)}</h1><p class="price big">${t ? rs(t) : "Rs 0000"}</p>
-            <p>${esc(r.desc || "")}</p>
+          <div class="pdp-info"><span class="tag">Gift box</span><h1>${esc(r.name)}</h1><p class="price big">${t ? (r.compare > t ? `<s class="was">${rs(r.compare)}</s> ` : "") + rs(t) : "Rs 0000"}</p>
+            ${r.short ? `<p class="lead">${esc(r.short)}</p>` : ""}${String(r.desc || "").split(/\n+/).filter(Boolean).map(x => `<p>${esc(x)}</p>`).join("")}
             ${parts.length ? `<h3 style="margin-top:18px">What's inside</h3>
-            <div class="inside">${[box, ...parts].map(x => `<a href="${pUrl(x)}">${pic(x, x.icon || catIcon(x.cat))}<span>${esc(x.name)}</span></a>`).join("")}</div>` : ""}
+            <div class="inside">${[box, ...new Set(parts)].map(x => `<a href="${pUrl(x)}">${pic(x, x.icon || catIcon(x.cat))}<span>${esc(x.name)}</span></a>`).join("")}</div>` : ""}
             <div class="field" style="margin-top:14px"><label for="rbText">Message for the card (optional)</label><input id="rbText" maxlength="60" placeholder="e.g. Happy Birthday Ammi"></div>
             <div class="actions"><button class="btn" id="addR" data-r="${esc(r.id)}">Add to basket</button><a class="btn ghost" href="/box/${pslug(box)}?from=${esc(r.id)}">Change items</a></div>
           </div></div></div></section>`;
@@ -224,8 +226,8 @@
       if (!rest[0]) {
         meta("Make Your Own Gift Box — Customized Gift Boxes in Pakistan | Gift Haveli", "Pick a gift box, fill it with chocolates, flowers, perfumes and customized items, add a message, and we deliver all over Pakistan.", "/build",
           { "@context": "https://schema.org", "@graph": [crumbs([["Home", "/"], ["Build a box", "/build"]])] });
-        return `<section class="page-head"><div class="wrap"><p class="eyebrow">Make your box · Step 1</p><h1>Choose your box</h1><p class="muted">Pick a box. Next, you fill it with the things they love.</p></div></section>
-        <section style="padding-bottom:70px"><div class="wrap"><div class="grid prods">${D.boxes.length ? D.boxes.map(b => `<a class="prod" href="${bUrl(b)}"><div class="ph">${pic(b, "box")}</div><div class="in"><span class="tag">${esc(b.size ? b.size + " in" : "Gift box")} · up to ${b.slots} items</span><h3>${esc(b.name)}</h3><span class="price">${price(b)}</span><span class="btn sm" style="margin-top:auto">Choose this box</span></div></a>`).join("") : loading()}</div></div></section>`;
+        return `<section class="page-head"><div class="wrap"><p class="eyebrow">Make your box · Step 1</p><h1>Choose your box</h1><p class="muted">Pick a box. Next, you fill it with the things they love. Every box has space: small items use 1, medium items 2 and large items 4.</p></div></section>
+        <section style="padding-bottom:70px"><div class="wrap"><div class="grid prods">${D.boxes.length ? D.boxes.map(b => `<a class="prod" href="${bUrl(b)}"><div class="ph">${pic(b, "box")}</div><div class="in"><span class="tag">${esc(b.size ? b.size + " in · " : "")}Space ${capOf(b)}</span><h3>${esc(b.name)}</h3><span class="price">${price(b)}</span><span class="btn sm" style="margin-top:auto">Choose this box</span></div></a>`).join("") : loading()}</div></div></section>`;
       }
       const box = D.boxes.find(b => pslug(b) === rest[0]);
       if (!box) return ready ? notFound() : `<section class="page-head"><div class="wrap">${loading()}</div></section>`;
@@ -256,45 +258,52 @@
 
     "/cart": () => {
       meta("Your Basket | Gift Haveli", "Your Gift Haveli basket.", "/cart");
-      const c = store.get(), sub = c.reduce((s, i) => s + (i.price || 0), 0), tbc = c.some(i => !i.price), del = !c.length || (D.freeAbove && sub >= D.freeAbove) ? 0 : D.delivery;
-      return `<section class="page-head"><div class="wrap"><p class="eyebrow">Your basket</p><h1>Almost there</h1></div></section>
-      <section style="padding-bottom:70px"><div class="wrap grid two">
-        <div>${c.length ? c.map((i, n) => `<div class="line"><div><b>${esc(i.name)}</b><br><small class="muted">${esc(i.detail || "")}${i.hasPhoto && !photos[i.uid] ? ` <span class="warn">Photo lost after page reload — remove and add again.</span>` : ""}</small></div><div>${i.price ? rs(i.price) : "Rs 0000"} <button class="btn sm ghost" data-del="${n}">Remove</button></div></div>`).join("") : `<p class="muted">Your basket is empty. <a href="/customize">Find a gift</a>.</p>`}
-          ${c.length ? `<form id="order" class="card" style="margin-top:26px">
-            <h3>Sender</h3>
-            <div class="field"><label>Your name</label><input name="senderName" required></div>
-            <div class="field"><label>Your WhatsApp number</label><input name="senderPhone" required inputmode="tel" placeholder="+44… or 03…"></div>
-            <div class="field"><label>Your country</label><input name="country" placeholder="Pakistan, UK, UAE…"></div>
-            <h3 style="margin-top:10px">Receiver (in Pakistan)</h3>
-            <div class="field"><label>Receiver name</label><input name="recName" required></div>
-            <div class="field"><label>Receiver phone</label><input name="recPhone" required></div>
-            <div class="field"><label>City</label><input name="city" required></div>
-            <div class="field"><label>Full address</label><textarea name="address" rows="2" required></textarea></div>
-            <div class="field"><label>Delivery date</label><input type="date" name="date" required></div>
-            <div class="field"><label>Occasion</label><select name="occasion"><option>Birthday</option><option>Anniversary</option><option>Eid</option><option>Nikkah / Wedding</option><option>Thank you</option><option>Other</option></select></div>
-            <div class="field"><label>Gift message card</label><textarea name="message" rows="2" maxlength="200"></textarea></div>
-            <label class="check"><input type="checkbox" name="secret"> Keep sender secret (receiver won't be told who sent it)</label>
+      const c = store.get();
+      const cities = (D.rates || []).filter(r => !/^other/i.test(r.city)).map(r => r.city);
+      return `<section class="page-head"><div class="wrap"><p class="eyebrow">Your basket</p><h1>${c.length ? "Checkout" : "Your basket"}</h1></div></section>
+      <section style="padding-bottom:70px"><div class="wrap grid two checkout">
+        <div>${c.length ? c.map((i, n) => `<div class="line"><div><b>${esc(i.name)}</b><br><small class="muted">${esc(i.detail || "")}${i.hasPhoto && !photos[i.uid] ? ` <span class="warn">Photo lost after page reload — remove and add again.</span>` : ""}</small></div><div class="nowrap">${i.price ? rs(i.price) : "Rs 0000"} <button class="btn sm ghost" data-del="${n}">Remove</button></div></div>`).join("") : `<p class="muted">Your basket is empty. <a href="/boxes">See gift boxes</a>, <a href="/build">make your own box</a> or <a href="/customize">customize a gift</a>.</p>`}
+          ${c.length ? `<form id="order" class="card" style="margin-top:26px" novalidate>
+            <h3>Your details</h3>
+            <div class="f2"><div class="field"><label for="o-name">Your name</label><input id="o-name" name="name" required autocomplete="name"></div>
+            <div class="field"><label for="o-phone">Your phone / WhatsApp</label><input id="o-phone" name="phone" required inputmode="tel" autocomplete="tel" placeholder="03xx… or +44…"></div></div>
+            <div class="f2"><div class="field"><label for="o-email">Email <small class="muted">(optional)</small></label><input id="o-email" name="email" type="email" autocomplete="email"></div>
+            <div class="field"><label for="o-country">You live in</label><input id="o-country" name="country" placeholder="Pakistan" list="countries"><datalist id="countries"><option>Pakistan</option><option>United Kingdom</option><option>United Arab Emirates</option><option>Saudi Arabia</option><option>United States</option><option>Canada</option><option>Qatar</option></datalist></div></div>
+            <h3 style="margin-top:10px">Deliver to (in Pakistan)</h3>
+            <label class="check"><input type="checkbox" id="same"> Deliver to me (same name and phone)</label>
+            <div class="f2"><div class="field"><label for="o-rn">Receiver's name</label><input id="o-rn" name="recName" required></div>
+            <div class="field"><label for="o-rp">Receiver's phone</label><input id="o-rp" name="recPhone" required inputmode="tel"></div></div>
+            <div class="field"><label for="o-city">City</label><input id="o-city" name="city" required list="citylist" autocomplete="address-level2" placeholder="e.g. Lahore"><datalist id="citylist">${cities.map(x => `<option>${esc(x)}</option>`).join("")}</datalist></div>
+            <div class="field"><label for="o-addr">Full address</label><textarea id="o-addr" name="address" rows="2" required autocomplete="street-address"></textarea></div>
+            <div class="f2"><div class="field"><label for="o-date">Delivery date <small class="muted">(optional)</small></label><input id="o-date" type="date" name="date"></div>
+            <div class="field"><label for="o-occ">Occasion</label><select id="o-occ" name="occasion"><option value="">Choose…</option><option>Birthday</option><option>Anniversary</option><option>Eid</option><option>Nikkah / Wedding</option><option>New baby</option><option>Thank you</option><option>Other</option></select></div></div>
+            <div class="field"><label for="o-msg">Gift message card <small class="muted">(optional)</small></label><textarea id="o-msg" name="message" rows="2" maxlength="300"></textarea></div>
+            <label class="check"><input type="checkbox" name="secret"> Keep sender secret (the receiver won't be told who sent it)</label>
+            <h3 style="margin-top:14px">Payment</h3>
+            <div class="pay">${D.cod !== false ? `<label class="check"><input type="radio" name="payment" value="COD" checked> Cash on Delivery</label>` : ""}${D.bank ? `<label class="check"><input type="radio" name="payment" value="Bank" ${D.cod === false ? "checked" : ""}> Bank transfer <small class="muted">(we share the details after you order)</small></label>` : ""}</div>
+            <div class="field"><label for="o-notes">Notes for us <small class="muted">(optional)</small></label><input id="o-notes" name="notes" maxlength="300"></div>
             <input name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
-            <button class="btn" id="placeBtn" style="margin-top:16px">Place order</button><p class="warn" id="orderErr"></p></form>` : ""}
+            <button class="btn" id="placeBtn" style="margin-top:16px;width:100%">Place order</button><p class="warn" id="orderErr" role="alert"></p>
+            <p class="muted" style="font-size:.85rem;margin:6px 0 0">After you order, we call or WhatsApp you to confirm the details.</p></form>` : ""}
         </div>
-        <aside class="sum"><div class="row"><span>Items</span><span>${tbc ? (sub ? rs(sub) + " + to confirm" : "To confirm") : rs(sub)}</span></div>
-          <div class="row"><span>Delivery</span><span>${del ? rs(del) : (c.length ? "Free" : "—")}</span></div>
-          <hr style="border:0;border-top:1px solid rgba(106,27,46,.15)"><div class="row"><span>Total</span><span class="grand">${tbc ? "To confirm" : rs(sub + del)}</span></div>
-          ${tbc ? `<p class="muted" style="font-size:.85rem">Some prices will be confirmed on WhatsApp after you place the order.</p>` : ""}</aside>
+        ${c.length ? `<aside class="sum" id="sum"></aside>` : ""}
       </div></section>`;
     },
 
     "/thanks": q => { meta("Thank you | Gift Haveli", "Order received.", "/thanks");
+      const id = q.get("id") || "", bank = sessionGet("gh_bank");
       return `<section class="block"><div class="wrap" style="text-align:center;max-width:640px">
-      <p class="eyebrow">Order received</p><h1>Thank you!</h1><p>Your Order ID is</p><h2>${esc(q.get("id"))}</h2>
-      <p class="muted">We're opening WhatsApp so you can send us your order. Keep this ID to track your gift.</p>
-      <a class="btn" href="${esc(lastWa || ("https://wa.me/" + D.whatsapp))}" target="_blank" rel="noopener">Open WhatsApp</a></div></section>`; },
+      <p class="eyebrow">Order received</p><h1>Thank you!</h1><p>Your order number is</p><h2 class="order-no">${esc(id)}</h2>
+      <p>We have your order. We will call or WhatsApp you soon to confirm the details and the delivery date.</p>
+      ${bank ? `<div class="card" style="text-align:left;margin:18px 0"><h3>Bank transfer details</h3><p style="white-space:pre-line">${esc(bank)}</p><p class="muted" style="font-size:.88rem">Please send a screenshot of the payment on WhatsApp with your order number.</p></div>` : ""}
+      <p class="muted">Keep your order number to <a href="/track?id=${encodeURIComponent(id)}">track your gift</a>.</p>
+      <div class="actions" style="justify-content:center"><a class="btn ghost" href="${askWa(`Assalam o Alaikum Gift Haveli 🎁, I placed order ${id} on the website.`)}" target="_blank" rel="noopener">Message us on WhatsApp</a><a class="btn" href="/">Back to the shop</a></div></div></section>`; },
 
-    "/track": () => { meta("Track Your Order | Gift Haveli", "Track your Gift Haveli order with your Order ID.", "/track");
+    "/track": q => { meta("Track Your Order | Gift Haveli", "Track your Gift Haveli order with your order number.", "/track");
       return `<section class="page-head"><div class="wrap"><p class="eyebrow">Track order</p><h1>Where is my gift?</h1></div></section>
       <section style="padding-bottom:80px"><div class="wrap" style="max-width:560px"><form class="card" id="track">
-      <div class="field"><label for="tid">Order ID</label><input id="tid" placeholder="GH-2611-0001" required></div>
-      <div class="field"><label for="tph">Last 4 digits of your WhatsApp number</label><input id="tph" inputmode="numeric" maxlength="4" required></div><button class="btn">Check status</button><div id="tres" style="margin-top:18px"></div></form></div></section>`; },
+      <div class="field"><label for="tid">Order number</label><input id="tid" placeholder="e.g. GH-7K3P9" required autocapitalize="characters" value="${esc(q.get("id") || "")}"></div>
+      <button class="btn">Check status</button><div id="tres" style="margin-top:18px" aria-live="polite"></div></form></div></section>`; },
 
     "/corporate": () => { meta("Corporate Gifts in Pakistan — Eid Hampers, Branded Mugs & Awards | Gift Haveli", "Corporate and bulk gifts: Eid hampers for staff, client gifts with your logo, shields and awards. Delivered to many addresses across Pakistan.", "/corporate");
       return `<section class="page-head"><div class="wrap"><p class="eyebrow">Corporate gifting</p><h1>Gifts your team and clients remember</h1></div></section>
@@ -374,9 +383,7 @@
     document.querySelectorAll(".links a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === key || (key === "/category" && a.getAttribute("href") === "/customize") || (key === "/box" && a.getAttribute("href") === "/build") || ((key === "/ready" || key === "/boxes") && a.getAttribute("href") === "/boxes")));
     $("#links").classList.remove("open");
     if (push !== false) window.scrollTo(0, 0);
-    if (key === "/box" && rest[0]) initBuilder(q.get("from"));
-    if (key === "/product") initProduct(rest[0]);
-    bind();
+    if (!window.__PRERENDER_ONLY__) { if (key === "/box" && rest[0]) initBuilder(q.get("from")); if (key === "/product") initProduct(rest[0]); bind(); }
   }
   // in-site links change the page without reloading
   document.addEventListener("click", e => {
@@ -404,7 +411,7 @@
       r.readAsDataURL(f);
     };
     const waLink = () => { const w = $("#waP"); if (w) w.href = askWa(`Assalam o Alaikum Gift Haveli 🎁, I want to order ${p.name} (${p.id}).${getT() ? `\nText: ${getT()}` : ""}${photo ? "\nI will send my photo here." : ""}`); };
-    $("#addP").onclick = () => {
+    const ap = $("#addP"); if (ap) ap.onclick = () => {
       const t = getT();
       if (p.custom === "photo" && !photo) return toast("Please upload a photo first");
       if (p.custom === "text" && !t) return toast("Please type the name or text first");
@@ -476,30 +483,44 @@
 
   /* ---------- box builder (box | categories | items) ---------- */
   let B = { box: null, items: [], addons: [], cat: null };
+  const bbAll = () => [...B.items, ...B.addons];
+  const bbUsed = () => bbAll().reduce((t, id) => t + ptsOf(byId(id)), 0);
+  const bbCount = id => bbAll().filter(x => x === id).length;
+  // why an item cannot go in (or "" when it fits)
+  const bbWhy = (f, box) => {
+    if (f.stock === "out") return "Out of stock";
+    if (f.only && f.only.length && !f.only.includes(box.id)) return "Doesn't fit this box";
+    if (f.max && bbCount(f.id) >= f.max) return `Max ${f.max} per box`;
+    if (bbUsed() + ptsOf(f) > capOf(box)) return "Not enough space";
+    return "";
+  };
   function initBuilder(from) {
     const box = D.boxes.find(b => pslug(b) === location.pathname.split("/").filter(Boolean)[1]); if (!box) return;
     const r = from && readyList().find(x => x.id === from);
-    B = { box: box.id, items: r ? r.items.filter(id => D.fillers.some(f => f.id === id)).slice(0, box.slots) : [], addons: [], cat: boxCats()[0] };
+    B = { box: box.id, items: [], addons: [], cat: boxCats()[0] };
+    if (r) r.items.forEach(id => { const f = byId(id); if (!f || bbWhy(f, box)) return; (D.addons.some(a => a.id === id) ? B.addons : B.items).push(id); });
     renderItems(); renderStage();
   }
+  const sizeWord = f => ({ 0: "takes no space", 1: "small", 2: "medium", 4: "large" })[ptsOf(f)] || ptsOf(f) + " space";
   function renderItems() {
-    const list = B.cat === "Extras" ? D.addons : D.fillers.filter(f => (f.cat || "Other") === B.cat);
-    $("#bbItems").innerHTML = `<p class="eyebrow">${esc(B.cat || "")}</p>` + (list.length ? list.map(f => { const on = (B.cat === "Extras" ? B.addons : B.items).includes(f.id);
-      return `<button class="bb-item${on ? " on" : ""}" data-it="${f.id}">${pic(f, f.icon)}<span><b>${esc(f.name)}</b><small>${price(f)}${f.custom && f.custom !== "none" ? " · " + customLabel(f.custom) : ""}</small></span><i>${on ? "✓" : "+"}</i></button>`; }).join("") : `<p class="muted">Nothing here yet.</p>`);
+    const box = byId(B.box), list = B.cat === "Extras" ? D.addons : D.fillers.filter(f => (f.cat || "Other") === B.cat);
+    $("#bbItems").innerHTML = `<p class="eyebrow">${esc(B.cat || "")}</p>` + (list.length ? list.map(f => { const n = bbCount(f.id), why = bbWhy(f, box);
+      return `<div class="bb-item${n ? " on" : ""}${why && !n ? " off" : ""}">${pic(f, f.icon)}<span><b>${esc(f.name)}</b><small>${price(f)} · ${sizeWord(f)}${f.custom && f.custom !== "none" ? " · " + customLabel(f.custom) : ""}</small>${why ? `<em>${why}</em>` : ""}</span>
+        <div class="bb-q">${n ? `<button data-minus="${f.id}" aria-label="Remove one ${esc(f.name)}">−</button><b>${n}</b>` : ""}<button data-it="${f.id}" ${why ? "disabled" : ""} aria-label="Add ${esc(f.name)}">+</button></div></div>`; }).join("") : `<p class="muted">Nothing here yet.</p>`);
     document.querySelectorAll("[data-it]").forEach(b => b.onclick = () => {
-      const id = b.dataset.it, box = byId(B.box);
-      if (B.cat === "Extras") B.addons = B.addons.includes(id) ? B.addons.filter(x => x !== id) : [...B.addons, id];
-      else if (B.items.includes(id)) B.items = B.items.filter(x => x !== id);
-      else if (B.items.length < box.slots) B.items.push(id); else return toast(`This box holds ${box.slots} items. Remove one, or choose a bigger box.`);
-      renderItems(); renderStage();
+      const f = byId(b.dataset.it), why = bbWhy(f, byId(B.box)); if (why) return toast(why === "Not enough space" ? `This box is full. Remove something, or choose a bigger box.` : why);
+      (B.cat === "Extras" ? B.addons : B.items).push(f.id); renderItems(); renderStage();
     });
+    document.querySelectorAll("[data-minus]").forEach(b => b.onclick = () => { const id = b.dataset.minus, arr = B.addons.includes(id) ? B.addons : B.items; arr.splice(arr.lastIndexOf(id), 1); renderItems(); renderStage(); });
   }
   function renderStage() {
-    const box = byId(B.box), parts = [box, ...B.items.map(byId), ...B.addons.map(byId)], priced = parts.every(x => x.price), sub = parts.reduce((s, x) => s + (x.price || 0), 0);
-    $("#stage").innerHTML = boxSvg(box, B.items, ($("#boxText") || {}).value || "") +
-      `<div class="total"><span>${esc(box.name)} · ${B.items.length}/${box.slots} items${B.addons.length ? ` + ${B.addons.length} extra` : ""}</span><b>${priced ? rs(sub) : "Rs 0000"}</b></div>
-      ${B.items.length ? `<div class="chips-in">${B.items.map(id => `<button data-rm="${id}">${esc(byId(id).name)} ×</button>`).join("")}</div>` : `<p class="muted-l" style="margin:8px 0 0">Pick a category, then tap items to put them in the box.</p>`}`;
-    document.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { B.items = B.items.filter(x => x !== b.dataset.rm); renderItems(); renderStage(); });
+    const box = byId(B.box), ids = bbAll(), parts = [box, ...ids.map(byId)], priced = parts.every(x => x && x.price), sub = parts.reduce((t, x) => t + ((x && x.price) || 0), 0);
+    const used = bbUsed(), cap = capOf(box), uniq = [...new Set(ids)];
+    $("#stage").innerHTML = boxSvg(box, ids.slice(0, 12), ($("#boxText") || {}).value || "") +
+      `<div class="space-meter"><div class="sm-top"><span>Space used</span><b>${used} / ${cap}</b></div><div class="sm-bar"><i style="width:${cap ? Math.min(100, used / cap * 100) : 0}%"></i></div>${used >= cap ? `<small>The box is full.</small>` : `<small>${cap - used} space left</small>`}</div>
+      <div class="total"><span>${esc(box.name)} · ${ids.length} item${ids.length === 1 ? "" : "s"}</span><b>${priced ? rs(sub) : "Rs 0000"}</b></div>
+      ${uniq.length ? `<div class="chips-in">${uniq.map(id => { const n = ids.filter(x => x === id).length; return `<button data-rm="${id}">${n > 1 ? n + " × " : ""}${esc(byId(id).name)} ×</button>`; }).join("")}</div>` : `<p class="muted-l" style="margin:8px 0 0">Pick a category, then tap + to put items in the box.</p>`}`;
+    document.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { const id = b.dataset.rm; B.items = B.items.filter(x => x !== id); B.addons = B.addons.filter(x => x !== id); renderItems(); renderStage(); });
     B.total = sub; B.priced = priced;
   }
 
@@ -516,20 +537,52 @@
     store.set([...store.get(), item]); toast("Added to your basket");
   }
   let lastWa = "";
+  const sessionGet = k => { try { return sessionStorage.getItem(k) || ""; } catch (e) { return ""; } };
+  const sessionSet = (k, v) => { try { v ? sessionStorage.setItem(k, v) : sessionStorage.removeItem(k); } catch (e) {} };
+  let disc = null; // { code, amount }
+  const deliveryFor = (city, items) => {
+    if (D.freeAbove && items >= D.freeAbove) return 0;
+    const c = String(city || "").trim().toLowerCase(), rates = D.rates || [];
+    const hit = rates.find(r => r.city.toLowerCase() === c), other = rates.find(r => /^other/i.test(r.city));
+    return hit ? hit.charge : other ? other.charge : D.delivery;
+  };
+  function renderSum() {
+    const el = $("#sum"); if (!el) return;
+    const c = store.get(), sub = c.reduce((t, i) => t + (i.price || 0), 0), tbc = c.some(i => !i.price), city = ($("#o-city") || {}).value || "";
+    const off = disc ? Math.min(disc.amount, sub) : 0, del = c.length ? deliveryFor(city, sub - off) : 0;
+    el.innerHTML = `<h3>Order summary</h3><div class="row"><span>Items (${c.length})</span><span>${tbc ? (sub ? rs(sub) + " + to confirm" : "To confirm") : rs(sub)}</span></div>
+      ${off ? `<div class="row"><span>Discount ${esc(disc.code)}</span><span>− ${rs(off)}</span></div>` : ""}
+      <div class="row"><span>Delivery${city ? " to " + esc(city) : ""}</span><span>${del ? rs(del) : "Free"}</span></div>
+      <hr style="border:0;border-top:1px solid rgba(106,27,46,.15)"><div class="row"><span>Total</span><span class="grand">${tbc ? "To confirm" : rs(sub - off + del)}</span></div>
+      ${tbc ? `<p class="muted" style="font-size:.85rem">Some prices are not set yet. We confirm them with you before we make your gift.</p>` : ""}
+      ${D.freeAbove && !tbc && sub - off < D.freeAbove ? `<p class="muted" style="font-size:.85rem">Free delivery on orders above ${rs(D.freeAbove)}.</p>` : ""}
+      <form id="discForm" class="disc"><input id="dcode" placeholder="Discount code" value="${esc(disc ? disc.code : "")}" autocapitalize="characters"><button class="btn sm ghost">${disc ? "Remove" : "Apply"}</button></form><p class="warn" id="dErr"></p>`;
+    $("#discForm").onsubmit = async e => {
+      e.preventDefault(); const err = $("#dErr");
+      if (disc) { disc = null; return renderSum(); }
+      const code = $("#dcode").value.trim(); if (!code) return;
+      err.textContent = "Checking…";
+      try { const j = await (await fetch(`${D.api}?action=discount&code=${encodeURIComponent(code)}&total=${sub}`)).json();
+        if (!j.ok) { err.textContent = j.error; return; } disc = { code: j.code, amount: j.amount }; renderSum(); }
+      catch (x) { err.textContent = "Could not check the code. Please try again."; }
+    };
+  }
   async function placeOrder(form) {
     const fd = Object.fromEntries(new FormData(form)), btn = $("#placeBtn"), err = $("#orderErr"), c = store.get();
+    const need = [["name", "your name"], ["phone", "your phone number"], ["recName", "the receiver's name"], ["recPhone", "the receiver's phone"], ["city", "the city"], ["address", "the address"]];
+    const miss = need.find(([k]) => !String(fd[k] || "").trim()); if (miss) { err.textContent = `Please fill in ${miss[1]}.`; form.querySelector(`[name="${miss[0]}"]`).focus(); return; }
+    if (String(fd.phone).replace(/\D/g, "").length < 10) { err.textContent = "Please check your phone number."; form.phone.focus(); return; }
     if (c.some(i => i.hasPhoto && !photos[i.uid])) { err.textContent = "A photo was lost when the page reloaded. Please remove that item and add it again."; return; }
     btn.disabled = true; btn.textContent = "Placing your order…"; err.textContent = "";
-    const body = { action: "order", website: fd.website || "", form: { ...fd, secret: !!fd.secret },
+    const body = { action: "order", website: fd.website || "", code: disc ? disc.code : "", form: { ...fd, secret: !!fd.secret },
       items: c.map(i => i.type === "box" ? { type: "box", box: i.box, items: i.items, addons: i.addons, text: i.text, ready: i.ready }
         : { type: i.type || "product", id: i.id, text: i.text, photo: photos[i.uid] }) };
     try {
       const j = await (await fetch(D.api, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) })).json();
       if (!j.ok) throw new Error(j.error || "Order failed");
-      lastWa = `https://wa.me/${j.whatsapp || D.whatsapp}?text=${encodeURIComponent((/Gift Haveli/.test(j.message) ? '' : 'Gift Haveli 🎁 ') + j.message)}`;
-      store.set([]); Object.keys(photos).forEach(k => delete photos[k]);
+      sessionSet("gh_bank", j.bankDetails || "");
+      store.set([]); Object.keys(photos).forEach(k => delete photos[k]); disc = null;
       go(`/thanks?id=${encodeURIComponent(j.id)}`);
-      setTimeout(() => { location.href = lastWa; }, 1800);
     } catch (e) {
       err.textContent = (e && e.message && !/fetch|network|JSON/i.test(e.message)) ? e.message : "We couldn't reach our order system. Please try again, or message us on WhatsApp.";
       btn.disabled = false; btn.textContent = "Place order";
@@ -565,31 +618,40 @@
   function bind() {
     const ar = $("#addR"); if (ar) ar.onclick = () => {
       const r = readyList().find(x => x.id === ar.dataset.r), box = byId(r.box), parts = rParts(r), t = ($("#rbText") || {}).value || "";
-      addCart({ type: "box", ready: r.id, box: box.id, items: r.items.filter(id => D.fillers.some(f => f.id === id)), addons: [], text: t, name: `${r.name} gift box`, price: rTotal(r), detail: [...parts.map(x => x.name), t && `Message: ${t}`].filter(Boolean).join(", ") });
+      addCart({ type: "box", ready: r.id, box: box.id, items: r.items.filter(id => D.fillers.some(f => f.id === id)), addons: r.items.filter(id => D.addons.some(f => f.id === id)), text: t, name: `${r.name} gift box`, price: rTotal(r), detail: [...[...new Set(parts)].map(x => { const n = parts.filter(y => y === x).length; return (n > 1 ? n + " × " : "") + x.name; }), t && `Message: ${t}`].filter(Boolean).join(", ") });
     };
     document.querySelectorAll("[data-cat]").forEach(b => b.onclick = () => { B.cat = b.dataset.cat; document.querySelectorAll("[data-cat]").forEach(x => x.classList.toggle("on", x === b)); renderItems(); $("#bbItems").scrollIntoView({ behavior: "smooth", block: "nearest" }); });
     const bt = $("#boxText"); if (bt) bt.oninput = renderStage;
     const ab = $("#addBox"); if (ab) ab.onclick = () => {
       const box = byId(B.box); if (!B.items.length) return toast("Add at least one item");
       addCart({ type: "box", box: box.id, items: [...B.items], addons: [...B.addons], text: bt.value, name: `${box.name} gift box`, price: B.priced ? B.total : 0,
-        detail: [...B.items.map(id => byId(id).name), ...B.addons.map(id => byId(id).name), bt.value && `Text: ${bt.value}`].filter(Boolean).join(", ") });
+        detail: [...[...new Set(bbAll())].map(id => { const n = bbAll().filter(x => x === id).length; return (n > 1 ? n + " × " : "") + byId(id).name; }), bt.value && `Text: ${bt.value}`].filter(Boolean).join(", ") });
     };
     document.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { const c = store.get(); const [gone] = c.splice(+b.dataset.del, 1); if (gone) delete photos[gone.uid]; store.set(c); route(false); });
-    const o = $("#order"); if (o) o.onsubmit = e => { e.preventDefault(); placeOrder(o); };
+    const o = $("#order"); if (o) {
+      o.onsubmit = e => { e.preventDefault(); placeOrder(o); };
+      const ci = $("#o-city"); if (ci) ci.oninput = renderSum;
+      const same = $("#same"); if (same) same.onchange = () => { if (same.checked) { o.recName.value = o.name.value; o.recPhone.value = o.phone.value; } };
+    }
+    renderSum();
     const f = $("#finder"); if (f) {
       f.querySelectorAll(".chips").forEach(g => g.querySelectorAll(".chip").forEach(c => c.onclick = () => { g.querySelectorAll(".chip").forEach(x => x.classList.remove("on")); c.classList.add("on"); }));
       f.onsubmit = e => { e.preventDefault(); finder(f); };
     }
-    const tr = $("#track"); if (tr) tr.onsubmit = async e => {
-      e.preventDefault(); const out = $("#tres"); out.innerHTML = `<p class="muted">Checking…</p>`;
-      try {
-        const j = await (await fetch(`${D.api}?action=track&id=${encodeURIComponent($("#tid").value.trim())}&ph=${encodeURIComponent($("#tph").value.trim())}`)).json();
-        if (!j.ok) { out.innerHTML = `<p class="warn">${esc(j.error)}</p>`; return; }
-        const steps = ["Confirmed", "Making", "Shipped", "Delivered"], at = steps.indexOf(j.status);
-        out.innerHTML = j.status === "Cancelled" ? `<p><b>${esc(j.id)}</b> was cancelled. Message us on WhatsApp if this is a mistake.</p>`
-          : `<p><b>${esc(j.id)}</b> · ${esc(j.city)} · delivery date ${esc(j.date)}</p><ol class="track">${steps.map((s, i) => `<li class="${i <= at ? "done" : ""}">${s}</li>`).join("")}</ol>`;
-      } catch (x) { out.innerHTML = `<p class="warn">We couldn't check right now. Please try again or message us on WhatsApp.</p>`; }
-    };
+    const tr = $("#track"); if (tr) {
+      tr.onsubmit = async e => {
+        e.preventDefault(); const out = $("#tres"), id = $("#tid").value.trim(); if (!id) return; out.innerHTML = `<p class="muted">Checking…</p>`;
+        try {
+          const j = await (await fetch(`${D.api}?action=track&id=${encodeURIComponent(id)}`)).json();
+          if (!j.ok) { out.innerHTML = `<p class="warn">${esc(j.error)}</p>`; return; }
+          const steps = j.steps || ["New", "Confirmed", "Preparing", "Prepared", "Shipped", "Delivered"], at = steps.indexOf(j.status);
+          const label = { New: "Order received", Confirmed: "Confirmed", Preparing: "Being made", Prepared: "Ready", Shipped: "On the way", Delivered: "Delivered" };
+          out.innerHTML = ["Cancelled", "Returned"].includes(j.status) ? `<p><b>${esc(j.id)}</b> was ${j.status.toLowerCase()}. Message us on WhatsApp if this is a mistake.</p>`
+            : `<p><b>${esc(j.id)}</b> · ordered ${esc(j.placed)}</p><ol class="track">${steps.map((s, i) => `<li class="${i <= at ? "done" : ""}">${label[s] || s}</li>`).join("")}</ol>${j.updated ? `<p class="muted" style="font-size:.85rem;margin-top:10px">Last update: ${esc(j.updated)}</p>` : ""}`;
+        } catch (x) { out.innerHTML = `<p class="warn">We couldn't check right now. Please try again or message us on WhatsApp.</p>`; }
+      };
+      if ($("#tid").value) tr.requestSubmit ? tr.requestSubmit() : tr.onsubmit(new Event("submit"));
+    }
   }
 
   $("#menuBtn").onclick = () => $("#links").classList.toggle("open");
@@ -598,11 +660,11 @@
   $("#chatForm").onsubmit = e => { e.preventDefault(); const v = $("#chatInput").value.trim(); if (!v) return; chatSay(v, "me"); $("#chatInput").value = ""; setTimeout(() => chatSay(chatReply(v), "bot"), 450); };
 
   function useCatalog(c) {
-    D.whatsapp = (c.settings && c.settings.whatsapp) || D.whatsapp; if (c.settings) { D.delivery = c.settings.delivery; D.freeAbove = c.settings.freeAbove; }
+    D.whatsapp = (c.settings && c.settings.whatsapp) || D.whatsapp; if (c.settings) { D.delivery = c.settings.delivery; D.freeAbove = c.settings.freeAbove; D.rates = c.settings.rates || []; D.cod = c.settings.cod !== false; D.bank = !!c.settings.bank; }
     D.products = c.products; D.boxes = c.boxes; D.fillers = c.fillers; D.addons = c.addons; D.ready = c.ready || [];
     [...D.products, ...D.boxes, ...D.fillers, ...D.addons].forEach(x => { if (!x.gallery || !x.gallery.length) x.gallery = (D.gallery && D.gallery[x.id]) || []; });
     D.ready.forEach(r => { if (!r.gallery || !r.gallery.length) r.gallery = (D.gallery && D.gallery[r.id]) || []; });
-    const names = [...new Set(c.products.filter(p => !SIMPLE.test(p.cat)).map(p => p.cat))].sort((a, b) => (D.catOrder.indexOf(a) + 1 || 99) - (D.catOrder.indexOf(b) + 1 || 99));
+    const names = [...new Set(c.products.filter(inCustom).map(p => p.cat))].sort((a, b) => (D.catOrder.indexOf(a) + 1 || 99) - (D.catOrder.indexOf(b) + 1 || 99));
     D.categories = names.map(n => ({ id: slug(n), name: n, icon: catIcon(n) }));
   }
   async function load() {
@@ -616,7 +678,11 @@
     } catch (e) { if (!ready) { loadErr = "We couldn't load our gifts right now. Please refresh, or message us on WhatsApp."; route(false); } }
   }
   updCount(); if (!window.__PRERENDER_ONLY__) { route(false); load(); }
-  window.__gh = { route, useCatalog, ready: () => { ready = true; } };
+  window.__gh = { route, useCatalog, ready: () => { ready = true; },
+    // every page the build should save (used by build/prerender.js)
+    urls: () => [...new Set(["/", "/boxes", "/build", "/customize", "/track", "/cart", "/thanks", "/faq", "/about", "/contact", "/shipping-policy", "/refund-policy", "/privacy-policy", "/terms",
+      ...D.categories.map(c => "/category/" + c.id), ...D.products.map(pUrl), ...readyList().map(rUrl), ...D.boxes.map(bUrl)])],
+    idUrls: () => Object.assign({}, ...all().map(x => ({ [x.id]: pUrl(x) })), ...D.boxes.map(b => ({ [b.id]: bUrl(b) })), ...readyList().map(r => ({ [r.id]: rUrl(r) }))) };
 })();
 
 // footer credit (also fixes older pre-rendered pages)
