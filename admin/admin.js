@@ -122,7 +122,7 @@
   const readyPrice = r => { if (r.price && !r.priceAuto) return r.price; const parts = [r.box, ...r.items].map(byId); return parts.every(p => p && p.price) ? parts.reduce((s, p) => s + p.price, 0) : 0; };
 
   /* =================== shell & router =================== */
-  const NAV = [["home", "Home", "home"], ["orders", "Orders", "orders"], ["products", "Products", "tag"], ["boxes", "Empty Boxes", "box"], ["giftboxes", "Gift Boxes", "gift"],
+  const NAV = [["home", "Home", "home"], ["orders", "Orders", "orders"], ["products", "Products", "tag"], ["boxes", "Empty Boxes", "box"], ["giftboxes", "Gifts & Hampers", "gift"],
     ["customers", "Customers", "people"], ["discounts", "Discounts", "percent"], ["delivery", "Delivery", "truck"], ["settings", "Settings", "cog"], ["api", "API keys", "plug"], ["activity", "Activity", "list"]];
   function shell(active, body) {
     const nNew = S.orders.filter(o => o.status === "New").length;
@@ -456,7 +456,7 @@
   /* =================== gift boxes (ready boxes) =================== */
   function readyList() {
     const list = S.ready.slice().sort((a, b) => (a.status === "Archived") - (b.status === "Archived"));
-    shell("giftboxes", `<div class="ph"><h1>Gift Boxes</h1><span class="sp"></span><a class="btn" href="#giftboxes/new">Add gift box</a></div>
+    shell("giftboxes", `<div class="ph"><h1>Gifts &amp; Hampers</h1><span class="sp"></span><a class="btn" href="#giftboxes/new">Add gift / hamper / bouquet</a></div>
       <div class="tbl"><table><thead><tr><th></th><th>Gift box</th><th class="hide-m">Inside</th><th class="r">Price</th><th>Status</th></tr></thead><tbody>
       ${list.map(r => { const bx = byId(r.box), p = readyPrice(r); return `<tr data-r="${esc(r.id)}"><td>${pic(r)}</td><td class="nm"><b>${esc(r.name)}</b><small>${esc(r.id)} · ${esc(bx ? bx.name : r.box)}</small></td>
         <td class="hide-m" style="max-width:320px">${esc(r.items.map(i => (byId(i) || { name: i }).name).join(", ") || r.short || "")}</td><td class="r nowrap">${p ? rs(p) : `<span style="color:#a86a12">No price</span>`}${r.price && !r.priceAuto ? "" : `<br><small style="color:#8d7c70">added up</small>`}</td><td>${badge(r.status)}</td></tr>`; }).join("")}</tbody></table></div>`);
@@ -478,7 +478,7 @@
             <label class="f">Short text<input data-k="short" value="${esc(E.short)}" maxlength="160"></label>
             <label class="f">Description<textarea data-k="desc" style="min-height:130px">${esc(E.desc)}</textarea></label></div>
           <div class="card"><h3>Photos</h3><div class="media" id="media"></div><input type="file" id="up" accept="image/jpeg,image/png,image/webp" multiple hidden></div>
-          <div class="card"><h3>What's inside</h3><label class="f">Empty box<select data-k="box">${boxes().filter(b => b.status !== "Archived" || b.id === E.box).map(b => `<option value="${b.id}" ${E.box === b.id ? "selected" : ""}>${esc(b.name)} — ${b.cap} points</option>`).join("")}</select></label>
+          <div class="card"><h3>What's inside</h3><label class="f">Empty box <small>(none for bouquets)</small><select data-k="box"><option value="" ${E.box ? "" : "selected"}>No box</option>${boxes().filter(b => b.status !== "Archived" || b.id === E.box).map(b => `<option value="${b.id}" ${E.box === b.id ? "selected" : ""}>${esc(b.name)} — ${b.cap} points</option>`).join("")}</select></label>
             <div class="inrow"><b style="flex:1">Space used: ${u} of ${cap} points</b>${u > cap ? `<span class="bdg b-Cancelled">Too full</span>` : ""}</div><div class="space ${u > cap ? "over" : ""}"><i style="width:${cap ? Math.min(100, u / cap * 100) : 0}%"></i></div>
             ${E.items.length ? `<div class="picker" style="margin:10px 0">${Object.keys(counts).map(i => { const x = byId(i) || { name: i }; return `<div class="row">${pic(x)}<div class="n"><b>${esc(x.name)}</b><small>${x.price ? rs(x.price) : "no price"} · <span class="pts">${PTS[x.space] ?? 2}</span> each</small></div><div class="qty"><button data-dec="${i}">−</button><span>${counts[i]}</span><button data-inc="${i}">+</button></div></div>`; }).join("")}</div>` : `<p class="hint" style="margin:10px 0">Add items from the list below.</p>`}
             <input id="pf" placeholder="Search items that can go in a box…" value="${esc(filt)}" style="margin:6px 0 8px">
@@ -487,6 +487,7 @@
             <label class="f">URL handle<div class="inrow"><span class="mono">/ready/</span><input data-k="slug" value="${esc(E.slug)}" placeholder="${esc(slug(E.name))}"></div></label></div>
         </div><div>
           <div class="card"><h3>Status</h3><select data-k="status">${["Active", "Draft", "Archived"].map(s => `<option ${E.status === s ? "selected" : ""}>${s}</option>`).join("")}</select></div>
+          <div class="card"><h3>Type</h3><select data-k="kind">${["Gift Box", "Hamper", "Bouquet"].map(s => `<option ${(E.kind || "Gift Box") === s ? "selected" : ""}>${s}</option>`).join("")}</select><p class="hint">Shows under this tab on the website.</p></div>
           <div class="card"><h3>Price</h3><label class="f">Fixed price <small>(empty = box + items added up)</small><div class="pre"><span>Rs</span><input data-k="price" inputmode="numeric" value="${E.price || ""}"></div></label>
             <p class="hint" style="margin:0 0 10px">Added up now: ${auto ? rs(auto) : "some items have no price yet"}</p>
             <label class="f">Highest price <small>(with a fixed price)</small><div class="pre"><span>Rs</span><input data-k="priceTo" inputmode="numeric" value="${E.priceTo || ""}"></div></label>
@@ -516,7 +517,7 @@
       if (!E.name.trim()) return toast("Please add a name", true);
       const bx = byId(E.box); if (bx && used() > bx.cap && !confirm(`These items need ${used()} points but the box holds ${bx.cap}. Save anyway?`)) return;
       const b = $("#sbSave"); busy(b, true);
-      const j = await post("admin_save_ready", { r: { id: E.id, name: E.name, box: E.box, items: E.items, price: E.price, priceTo: E.priceTo, compare: E.compare, status: E.status, short: E.short, desc: E.desc, gallery: E.gallery, seoTitle: E.seoTitle, seoDesc: E.seoDesc, slug: E.slug } });
+      const j = await post("admin_save_ready", { r: { id: E.id, name: E.name, box: E.box, items: E.items, price: E.price, priceTo: E.priceTo, compare: E.compare, status: E.status, kind: E.kind || "Gift Box", short: E.short, desc: E.desc, gallery: E.gallery, seoTitle: E.seoTitle, seoDesc: E.seoDesc, slug: E.slug } });
       busy(b, false, "Save"); if (!j.ok) return toast(j.error, true);
       clean(); toast("Saved"); await load(true); go("giftboxes/" + j.id);
     }
