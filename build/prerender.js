@@ -60,18 +60,18 @@ const norm = html => html.replace(/\s+/g, " ").trim();
     for (const f of fs.readdirSync(path.join(ROOT, dir))) {
       const file = dir + "/" + f; if (!f.endsWith(".html") || live.has(file)) continue;
       const html = fs.readFileSync(path.join(ROOT, file), "utf8"), sku = (html.match(/"sku":"([A-Z]{2}-\d+)"/) || [])[1];
-      const to = sku && idUrls[sku] && idUrls[sku] !== "/" + file.replace(/\.html$/, "") ? idUrls[sku] : "";
+      const to = sku && idUrls[sku] && idUrls[sku] !== "/" + file.replace(/\.html$/, "") ? idUrls[sku] : (dir === "ready" ? "/gift-boxes" : "");
       if (to) write(file, `<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><title>Moved | Gift Haveli</title><meta name="robots" content="noindex"><link rel="canonical" href="${SITE}${to}"><meta http-equiv="refresh" content="0; url=${to}"></head><body><p>This page has moved: <a href="${to}">${SITE}${to}</a></p></body></html>\n`);
       else if (!/name="robots" content="noindex"/.test(html)) write(file, html.replace(/<meta name="robots" content="[^"]*">/, "").replace("<head>", '<head><meta name="robots" content="noindex">'));
     }
   }
   // pages that moved for good (Make Your Box was dropped on 9 Dec 2026)
-  const MOVED = { "boxes.html": "/gifts-and-hampers", "build.html": "/gifts-and-hampers" };
-  if (fs.existsSync(path.join(ROOT, "box"))) for (const f of fs.readdirSync(path.join(ROOT, "box"))) if (f.endsWith(".html")) MOVED["box/" + f] = "/gifts-and-hampers";
+  const MOVED = { "boxes.html": "/gift-boxes", "build.html": "/gift-boxes", "gifts-and-hampers.html": "/gift-boxes", "category/bouquets.html": "/gift-boxes", "category/gift-boxes-and-hampers.html": "/gift-boxes" };
+  if (fs.existsSync(path.join(ROOT, "box"))) for (const f of fs.readdirSync(path.join(ROOT, "box"))) if (f.endsWith(".html")) MOVED["box/" + f] = "/gift-boxes";
   for (const [file, to] of Object.entries(MOVED)) if (fs.existsSync(path.join(ROOT, file)))
     write(file, `<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><title>Moved | Gift Haveli</title><meta name="robots" content="noindex"><link rel="canonical" href="${SITE}${to}"><meta http-equiv="refresh" content="0; url=${to}"></head><body><p>This page has moved: <a href="${to}">${SITE}${to}</a></p></body></html>\n`);
   // sitemap
-  const pri = u => u === "/" ? ["daily", "1.0"] : /^\/(gifts-and-hampers|customize)$/.test(u) ? ["daily", "0.9"] : /^\/(product|ready|category)\//.test(u) ? ["weekly", "0.8"] : ["monthly", "0.4"];
+  const pri = u => u === "/" ? ["daily", "1.0"] : /^\/(gift-boxes|customize)$/.test(u) ? ["daily", "0.9"] : /^\/(product|ready|category)\//.test(u) ? ["weekly", "0.8"] : ["monthly", "0.4"];
   const sm = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
     urls.filter(u => !["/cart", "/thanks", "/track"].includes(u)).map(u => { const [f, p] = pri(u); return `<url><loc>${SITE}${u === "/" ? "/" : u}</loc><changefreq>${f}</changefreq><priority>${p}</priority></url>`; }).join("\n") + "\n</urlset>\n";
   write("sitemap.xml", sm);
