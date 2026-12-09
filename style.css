@@ -230,3 +230,10 @@ s.was{color:var(--muted);font-weight:400;font-size:.85em;margin-right:4px}
 .order-no{font-size:2rem;letter-spacing:.06em;color:var(--maroon)}
 /* v13: reference-picture note */
 .ref-note{font-size:.82rem;line-height:1.45;color:#6b5a4e;background:rgba(201,162,75,.12);border-left:3px solid #C9A24B;border-radius:6px;padding:8px 12px;margin:10px 0 4px}
+/* v14: gifts & hampers, footer icons */
+.custom-note{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:28px;padding:16px 20px;border:1px solid rgba(201,162,75,.45);border-radius:14px;background:rgba(201,162,75,.08)}
+.custom-note p{margin:0;max-width:60ch}
+.deliv{font-size:.9rem;margin:12px 0 0}
+.foot .social{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.foot .social a{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;border:1px solid rgba(201,162,75,.55);color:#C9A24B;transition:background .2s,color .2s}
+.foot .social a:hover{background:#C9A24B;color:#2B0F17}
