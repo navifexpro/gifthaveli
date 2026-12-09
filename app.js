@@ -39,7 +39,7 @@
   const pUrl = p => "/product/" + pslug(p);
   const rslug = r => r.slug || slug(r.name), rUrl = r => "/ready/" + rslug(r);
   const bUrl = b => "/box/" + pslug(b);
-  const readyList = () => (D.ready || []).filter(r => r.price || D.boxes.some(b => b.id === r.box));
+  const readyList = () => (D.ready || []).filter(r => r.price || D.boxes.some(b => b.id === r.box) || (r.gallery && r.gallery.length));
   const KINDS = [["gift-boxes", "Gift Boxes", "Gift Box"], ["hampers", "Hampers", "Hamper"], ["bouquets", "Bouquets", "Bouquet"]];
   const kindOf = r => r.kind || "Gift Box";
   const daysFor = city => { const rates = D.rates || [], c = String(city || "").trim().toLowerCase(); const hit = rates.find(r => r.city.toLowerCase() === c) || rates.find(r => /^other/i.test(r.city)); return hit && hit.days ? hit.days : ""; };
