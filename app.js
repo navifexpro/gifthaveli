@@ -17,7 +17,9 @@
   // image ref: "p/..." = file on this site, anything else = Drive file ID shared by link
   const src = (ref, w = 900) => !ref ? "" : /^(p|assets)\//.test(ref) ? "/" + ref : /^https?:/.test(ref) ? ref : `https://lh3.googleusercontent.com/d/${ref}=w${w}`;
   const mainImg = x => x && x.gallery && x.gallery[0] ? src(x.gallery[0]) : "";
-  const pic = (x, ic, alt) => mainImg(x) ? `<img src="${mainImg(x)}" alt="${esc(alt || x.name)}" loading="lazy" decoding="async">` : icon(ic || "box");
+  const thumb = ref => /^p\/[^?]+\.(jpe?g|png)$/i.test(ref || "") ? "/p/t/" + ref.slice(2).replace(/\.(jpe?g|png)$/i, ".webp") : src(ref, 480);
+  const tImg = (ref, alt, extra) => { const t = thumb(ref), o = src(ref); return `<img src="${t}" alt="${esc(alt)}" loading="lazy" decoding="async"${t !== o ? ` onerror="this.onerror=null;this.src='${o}'"` : ""}${extra || ""}>`; };
+  const pic = (x, ic, alt) => mainImg(x) ? tImg(x.gallery[0], alt || x.name) : icon(ic || "box");
   const store = {
     get() { try { return JSON.parse(localStorage.getItem("gh_cart") || "[]"); } catch (e) { return mem; } },
     set(v) { mem = v; try { localStorage.setItem("gh_cart", JSON.stringify(v)); } catch (e) {} updCount(); }
@@ -81,7 +83,7 @@
   const card = (p, tag) => `<a class="prod" href="${pUrl(p)}"><div class="ph">${pic(p, catIcon(p.cat))}</div><div class="in">
     <span class="tag">${p.stock === "out" ? "Out of stock" : esc(tag || p.cat || customLabel(p.custom))}</span><h3>${esc(p.name)}</h3><span class="price">${price(p)}</span>
     <span class="btn sm" style="margin-top:auto">View</span></div></a>`;
-  const rCard = r => `<a class="prod" href="${rUrl(r)}"><div class="ph">${r.gallery && r.gallery[0] ? `<img src="${src(r.gallery[0])}" alt="${esc(r.name)} ${kindOf(r).toLowerCase()}" loading="lazy" decoding="async">` : byId(r.box) ? boxSvg(byId(r.box), r.items) : icon("box")}</div><div class="in">
+  const rCard = r => `<a class="prod" href="${rUrl(r)}"><div class="ph">${r.gallery && r.gallery[0] ? tImg(r.gallery[0], `${r.name} ${kindOf(r).toLowerCase()}`) : byId(r.box) ? boxSvg(byId(r.box), r.items) : icon("box")}</div><div class="in">
     <span class="tag">${esc(kindOf(r))}</span><h3>${esc(r.name)}</h3><p class="muted" style="font-size:.88rem;margin:0">${esc(r.short || (rParts(r).length ? [...new Set(rParts(r).map(x => x.name))].join(", ") : (r.desc || "")))}</p>
     <span class="price">${rPrice(r)}</span><span class="btn sm" style="margin-top:auto">View</span></div></a>`;
   const loading = () => `<p class="muted">${loadErr || "Loading…"}</p>`;
@@ -174,7 +176,7 @@
         <div class="pdp-grid">
           <div class="gal">
             <div class="gal-main">${g.length ? `<img id="galMain" src="${src(g[0], 1200)}" alt="${esc(p.name)}">` : icon(catIcon(p.cat), "big")}</div>
-            ${g.length > 1 ? `<div class="gal-thumbs">${g.map((x, i) => `<button class="${i ? "" : "on"}" data-g="${esc(src(x, 1200))}" aria-label="Photo ${i + 1}"><img src="${src(x, 300)}" alt="" loading="lazy"></button>`).join("")}</div>` : ""}
+            ${g.length > 1 ? `<div class="gal-thumbs">${g.map((x, i) => `<button class="${i ? "" : "on"}" data-g="${esc(src(x, 1200))}" aria-label="Photo ${i + 1}">${tImg(x, "")}</button>`).join("")}</div>` : ""}
           </div>
           <div class="pdp-info">
             <span class="tag">${esc(p.cat || "")}</span><h1>${esc(p.name)}</h1>
@@ -217,7 +219,7 @@
       return `<section class="pdp"><div class="wrap"><nav class="crumbs"><a href="/">Home</a> / <a href="/gifts-and-hampers">Gifts &amp; Hampers</a></nav>
         <div class="pdp-grid">
           <div class="gal"><div class="gal-main">${g.length ? `<img id="galMain" src="${src(g[0], 1200)}" alt="${esc(r.name)} ${kd.toLowerCase()}">` : box ? boxSvg(box, r.items) : icon("box")}</div>
-            <div class="gal-thumbs">${g.map((x, i) => `<button class="${i ? "" : "on"}" data-g="${esc(src(x, 1200))}"><img src="${src(x, 300)}" alt="" loading="lazy"></button>`).join("")}</div></div>
+            <div class="gal-thumbs">${g.map((x, i) => `<button class="${i ? "" : "on"}" data-g="${esc(src(x, 1200))}">${tImg(x, "")}</button>`).join("")}</div></div>
           <div class="pdp-info"><span class="tag">${esc(kd)}</span><h1>${esc(r.name)}</h1><p class="price big">${rPrice(r)}</p>${REF_NOTE}
             ${r.short ? `<p class="lead">${esc(r.short)}</p>` : ""}${String(r.desc || "").split(/\n+/).filter(Boolean).map(x => `<p>${esc(x)}</p>`).join("")}
             ${parts.length ? `<h3 style="margin-top:18px">What's inside</h3>
