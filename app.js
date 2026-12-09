@@ -39,12 +39,12 @@
   const pUrl = p => "/product/" + pslug(p);
   const rslug = r => r.slug || slug(r.name), rUrl = r => "/ready/" + rslug(r);
   const bUrl = b => "/box/" + pslug(b);
-  const readyList = () => (D.ready || []).filter(r => r.price || D.boxes.some(b => b.id === r.box) || (r.gallery && r.gallery.length));
-  const KINDS = [["gift-boxes", "Gift Boxes", "Gift Box"], ["hampers", "Hampers", "Hamper"], ["bouquets", "Bouquets", "Bouquet"]];
+  const readyList = () => (D.ready || []).filter(r => (r.kind || "Gift Box") === "Gift Box" && (r.price || D.boxes.some(b => b.id === r.box)));
+  const KINDS = [["gift-boxes", "Gift Boxes", "Gift Box"]];
   const kindOf = r => r.kind || "Gift Box";
   const daysFor = city => { const rates = D.rates || [], c = String(city || "").trim().toLowerCase(); const hit = rates.find(r => r.city.toLowerCase() === c) || rates.find(r => /^other/i.test(r.city)); return hit && hit.days ? hit.days : ""; };
   const deliveryLine = () => { const rs2 = (D.rates || []).filter(r => r.days); const g = {}; rs2.forEach(r => (g[r.days] = g[r.days] || []).push(r.city)); return rs2.length ? `<p class="muted deliv">🚚 Delivery: ${Object.entries(g).map(([d, c]) => `${esc(c.join(", "))} ${esc(d)} days`).join(" · ")}</p>` : `<p class="muted deliv">🚚 Delivery all over Pakistan</p>`; };
-  const CUSTOM_NOTE = () => `<div class="custom-note"><p><b>Want something made just for you?</b> For a customized gift box, hamper or bouquet, contact us on WhatsApp.</p><a class="btn ghost" target="_blank" rel="noopener" href="${askWa("Assalam o Alaikum Gift Haveli 🎁, I want a customized gift box / hamper / bouquet.")}">Ask on WhatsApp</a></div>`;
+  const CUSTOM_NOTE = () => `<div class="custom-note"><p><b>Want something made just for you?</b> For a customized gift box, contact us on WhatsApp.</p><a class="btn ghost" target="_blank" rel="noopener" href="${askWa("Assalam o Alaikum Gift Haveli 🎁, I want a customized gift box.")}">Ask on WhatsApp</a></div>`;
   const rParts = r => r.items.map(byId).filter(Boolean);
   const rTotal = r => { if (r.price) return r.price; if (!byId(r.box)) return 0; const xs = [byId(r.box), ...rParts(r)]; return xs.every(x => x && x.price) ? xs.reduce((s, x) => s + x.price, 0) : 0; };
   const rTo = r => { if (r.price) return Math.max(r.price, r.priceTo || 0); if (!byId(r.box)) return 0; const xs = [byId(r.box), ...rParts(r)]; return xs.every(x => x && x.price) ? xs.reduce((s, x) => s + (x.priceTo || x.price), 0) : 0; };
@@ -113,29 +113,29 @@
   /* ---------- pages ---------- */
   const pages = {
     "/": () => {
-      meta("Gift Haveli — Customized Gifts, Gift Boxes, Hampers & Bouquets in Pakistan",
-        "Gift boxes, hampers, bouquets and customized gifts — mugs, frames, lamps, jewellery and Nikkah items. Delivery all over Pakistan, overseas orders welcome.", "/",
+      meta("Gift Haveli — Gift Boxes & Customized Gifts in Pakistan",
+        "Gift boxes and customized gifts — mugs, frames, lamps, jewellery and Nikkah items. Delivery all over Pakistan, overseas orders welcome.", "/",
         { "@context": "https://schema.org", "@type": "WebSite", name: "Gift Haveli", url: SITE + "/" });
-      const featured = D.products.filter(p => /hamper|box|bouquet|basket/i.test(p.cat));
+      const featured = D.products.filter(p => /box/i.test(p.cat));
       return `
       <section class="hero"><div class="hero-bg"></div>
         <div class="wrap">
           <p class="eyebrow fade-up">Customized gifts · Delivery all over Pakistan</p>
           <h1 class="fade-up d1">Gifts that feel like home.</h1>
-          <p class="fade-up d2">Gift boxes, hampers, bouquets and gifts made with their name or photo — delivered to their door, anywhere in Pakistan.</p>
-          <div class="actions fade-up d3"><a class="btn gold" href="/gifts-and-hampers">See gifts &amp; hampers</a><a class="btn ghost" href="/customize">Customized gifts</a></div>
+          <p class="fade-up d2">Gift boxes and gifts made with their name or photo — delivered to their door, anywhere in Pakistan.</p>
+          <div class="actions fade-up d3"><a class="btn gold" href="/gift-boxes">See gift boxes</a><a class="btn ghost" href="/customize">Customized gifts</a></div>
         </div>
       </section>
       <section class="block"><div class="wrap">
-        <p class="eyebrow">Ready to order</p><h2>Gifts &amp; Hampers</h2>
-        <p class="muted" style="max-width:60ch">Gift boxes, hampers and bouquets, already put together. Just order and we deliver.</p>
+        <p class="eyebrow">Ready to order</p><h2>Gift Boxes</h2>
+        <p class="muted" style="max-width:60ch">Gift boxes, already put together. Just order and we deliver.</p>
         <div class="grid prods" style="margin-top:26px">${ready || D.products.length ? readyList().map(rCard).join("") : loading()}</div>
-        <p style="margin-top:22px"><a class="btn" href="/gifts-and-hampers">See all gifts &amp; hampers</a></p>
+        <p style="margin-top:22px"><a class="btn" href="/gift-boxes">See all gift boxes</a></p>
         ${CUSTOM_NOTE()}
       </div></section>
       <section class="block" style="padding-top:0"><div class="wrap">
         <div class="two-cats">
-          <a class="big-cat" href="/gifts-and-hampers"><img src="/hero-hamper.jpg" alt="Premium gift box with gold ribbon" loading="lazy" decoding="async"><span><b>Gifts &amp; Hampers</b><small>Gift boxes, hampers and bouquets</small></span></a>
+          <a class="big-cat" href="/gift-boxes"><img src="/hero-hamper.jpg" alt="Premium gift box with gold ribbon" loading="lazy" decoding="async"><span><b>Gift Boxes</b><small>Ready to order, delivered</small></span></a>
           <a class="big-cat" href="/customize"><img src="/p/g/GH-062-5.jpg" alt="Customized 3D illusion lamp with a name" loading="lazy" style="object-position:center 15%"><span><b>Customized Gifts</b><small>Made with their name or photo</small></span></a>
         </div>
       </div></section>
@@ -200,13 +200,12 @@
     "/ready": (q, rest) => {
       if (!rest[0]) {
         const k = KINDS.find(x => x[0] === q.get("type")), list = readyList().filter(r => !k || kindOf(r) === k[2]);
-        const t = k ? k[1] : "Gifts & Hampers";
-        meta(k ? `${k[1]} in Pakistan — Gift ${k[1]} Delivered | Gift Haveli` : "Gifts & Hampers — Gift Boxes, Hampers & Bouquets in Pakistan | Gift Haveli",
-          "Gift boxes, hampers and bouquets, ready to order. Delivery all over Pakistan, overseas orders welcome.", k ? "/gifts-and-hampers?type=" + k[0] : "/gifts-and-hampers",
-          { "@context": "https://schema.org", "@graph": [{ "@type": "CollectionPage", name: t }, crumbs([["Home", "/"], ["Gifts & Hampers", "/gifts-and-hampers"]])] });
-        return `<section class="page-head"><div class="wrap"><p class="eyebrow">Ready to order</p><h1>${esc(t)}</h1><p class="muted">Gift boxes, hampers and bouquets, already put together. Just order and we deliver.</p></div></section>
+        const t = "Gift Boxes";
+        meta("Gift Boxes in Pakistan — Ready Gift Boxes Delivered | Gift Haveli",
+          "Ready gift boxes for birthdays, weddings, Eid and more. Delivery all over Pakistan, overseas orders welcome.", "/gift-boxes",
+          { "@context": "https://schema.org", "@graph": [{ "@type": "CollectionPage", name: t }, crumbs([["Home", "/"], ["Gift Boxes", "/gift-boxes"]])] });
+        return `<section class="page-head"><div class="wrap"><p class="eyebrow">Ready to order</p><h1>${esc(t)}</h1><p class="muted">Gift boxes, already put together. Just order and we deliver.</p></div></section>
         <section style="padding-bottom:70px"><div class="wrap">
-        <nav class="tabs" aria-label="Types"><a class="tab ${k ? "" : "on"}" href="/gifts-and-hampers">All</a>${KINDS.map(x => `<a class="tab ${k && k[0] === x[0] ? "on" : ""}" href="/gifts-and-hampers?type=${x[0]}">${x[1]}</a>`).join("")}</nav>
         <div class="grid prods">${list.length ? list.map(rCard).join("") : ready ? `<p class="muted">New ${esc(t.toLowerCase())} are coming soon. Ask us on WhatsApp.</p>` : loading()}</div>
         ${CUSTOM_NOTE()}</div></section>`;
       }
@@ -214,9 +213,9 @@
       if (!r) return ready ? notFound() : `<section class="page-head"><div class="wrap">${loading()}</div></section>`;
       const box = byId(r.box), parts = rParts(r), url = rUrl(r), t = rTotal(r), kd = kindOf(r);
       meta(r.seoTitle || `${r.name} ${kd} | Gift Haveli Pakistan`, (r.seoDesc || r.short || r.desc || `${r.name} gift box with ${parts.map(x => x.name).join(", ")}.`).slice(0, 160), url,
-        { "@context": "https://schema.org", "@graph": [{ "@type": "Product", name: r.name + " " + kd, sku: r.id, description: r.desc, brand: { "@type": "Brand", name: "Gift Haveli" }, image: (r.gallery || []).map(g => SITE + src(g)) }, crumbs([["Home", "/"], ["Gifts & Hampers", "/gifts-and-hampers"], [r.name, url]])] }, r.gallery && r.gallery[0] ? src(r.gallery[0]) : "");
+        { "@context": "https://schema.org", "@graph": [{ "@type": "Product", name: r.name + " " + kd, sku: r.id, description: r.desc, brand: { "@type": "Brand", name: "Gift Haveli" }, image: (r.gallery || []).map(g => SITE + src(g)) }, crumbs([["Home", "/"], ["Gift Boxes", "/gift-boxes"], [r.name, url]])] }, r.gallery && r.gallery[0] ? src(r.gallery[0]) : "");
       const g = r.gallery || [];
-      return `<section class="pdp"><div class="wrap"><nav class="crumbs"><a href="/">Home</a> / <a href="/gifts-and-hampers">Gifts &amp; Hampers</a></nav>
+      return `<section class="pdp"><div class="wrap"><nav class="crumbs"><a href="/">Home</a> / <a href="/gift-boxes">Gift Boxes</a></nav>
         <div class="pdp-grid">
           <div class="gal"><div class="gal-main">${g.length ? `<img id="galMain" src="${src(g[0], 1200)}" alt="${esc(r.name)} ${kd.toLowerCase()}">` : box ? boxSvg(box, r.items) : icon("box")}</div>
             <div class="gal-thumbs">${g.map((x, i) => `<button class="${i ? "" : "on"}" data-g="${esc(src(x, 1200))}">${tImg(x, "")}</button>`).join("")}</div></div>
@@ -376,7 +375,7 @@
     <h2>Flowers</h2><p>We use high-quality artificial flowers so your gift stays beautiful.</p>
     <h2>Delivery, returns and privacy</h2><p>See our <a href="/shipping-policy">Shipping & Delivery Policy</a>, <a href="/refund-policy">Returns & Refund Policy</a> and <a href="/privacy-policy">Privacy Policy</a>.</p>
     <h2>Contact</h2><p>${wa()} · ${mail}</p>`);
-  pages["/category"] = pages["/customize"]; pages["/gifts-and-hampers"] = q => pages["/ready"](q, []); pages["/boxes"] = q => pages["/ready"](q, []); pages["/box"] = (q, rest) => rest[0] ? pages["/build"](q, rest) : notFound();
+  pages["/category"] = pages["/customize"]; pages["/gift-boxes"] = q => pages["/ready"](q, []); pages["/boxes"] = q => pages["/ready"](q, []); pages["/box"] = (q, rest) => rest[0] ? pages["/build"](q, rest) : notFound();
   const notFound = () => { meta("Page not found | Gift Haveli", "This page could not be found.", location.pathname); return `<section class="block"><div class="wrap" style="text-align:center"><h1>We couldn't find that page</h1><p class="muted">It may have moved.</p><a class="btn" href="/">Go to home</a></div></section>`; };
   const related = p => { const r = D.products.filter(x => x.cat === p.cat && x.id !== p.id).slice(0, 4);
     return r.length ? `<div style="margin-top:56px"><h2>More ${esc(p.cat || "gifts")}</h2><div class="grid prods" style="margin-top:18px">${r.map(x => card(x)).join("")}</div></div>` : ""; };
@@ -386,8 +385,8 @@
   /* ---------- router (clean URLs) ---------- */
   function route(push) {
     let path = location.pathname.replace(/\/index\.html$/, "/").replace(/\.html$/, "").replace(/\/+$/, "") || "/";
-    const moved = { "/finder": "/customize", "/corporate": "/customize", "/boxes": "/gifts-and-hampers", "/build": "/gifts-and-hampers" };
-    if (moved[path] || /^\/box\//.test(path)) { const to = moved[path] || "/gifts-and-hampers"; history.replaceState(null, "", to); path = to; }
+    const moved = { "/finder": "/customize", "/corporate": "/customize", "/boxes": "/gift-boxes", "/build": "/gift-boxes", "/gifts-and-hampers": "/gift-boxes" };
+    if (moved[path] || /^\/box\//.test(path)) { const to = moved[path] || "/gift-boxes"; history.replaceState(null, "", to); path = to; }
     const q = new URLSearchParams(location.search), parts = path.split("/").filter(Boolean);
     const key = parts.length ? "/" + parts[0] : "/", rest = parts.slice(1);
     app.innerHTML = (pages[key] || notFound)(q, rest);
@@ -591,9 +590,9 @@
   function finder(form) {
     const pick = g => [...form.querySelectorAll(`[data-g="${g}"] .chip.on`)].map(c => c.textContent);
     const occ = pick("occ")[0] || "", rel = pick("rel")[0] || "", budget = +$("#budget").value;
-    const prefs = { Wife: ["Bouquets", "Jewellery", "Lamps"], Husband: ["Mens Gifts", "Lamps", "Mugs"], Mother: ["Bouquets", "Frames", "Cushions"], Father: ["Mens Gifts", "Frames", "Mugs"],
-      Sister: ["Jewellery", "Bouquets", "Mugs"], Brother: ["Mens Gifts", "Mugs", "Neon Signs"], Friend: ["Mugs", "Gift Boxes & Hampers", "Neon Signs"], Child: ["Neon Signs", "Cushions", "Personal Accessories"], "Boss / Client": ["Corporate & Awards", "Mens Gifts", "Frames"] };
-    let cats = prefs[rel] || ["Gift Boxes & Hampers", "Bouquets", "Frames"];
+    const prefs = { Wife: ["Gift Boxes", "Jewellery", "Lamps"], Husband: ["Mens Gifts", "Lamps", "Mugs"], Mother: ["Gift Boxes", "Frames", "Cushions"], Father: ["Mens Gifts", "Frames", "Mugs"],
+      Sister: ["Jewellery", "Gift Boxes", "Mugs"], Brother: ["Mens Gifts", "Mugs", "Neon Signs"], Friend: ["Mugs", "Gift Boxes", "Neon Signs"], Child: ["Neon Signs", "Cushions", "Personal Accessories"], "Boss / Client": ["Corporate & Awards", "Mens Gifts", "Frames"] };
+    let cats = prefs[rel] || ["Gift Boxes", "Jewellery", "Frames"];
     if (occ.startsWith("Nikkah")) cats = ["Wedding & Nikkah", ...cats];
     const list = D.products.filter(p => cats.includes(p.cat) && (!p.price || p.price <= budget)).sort((a, b) => cats.indexOf(a.cat) - cats.indexOf(b.cat)).slice(0, 6);
     $("#ideas").innerHTML = `<h3>Ideas for ${esc(rel || "them")}${occ ? " · " + esc(occ) : ""}</h3>` + (list.length ? `<div class="grid prods">${list.map(p => card(p)).join("")}</div>` : `<p class="muted">Try a higher budget, or <a href="/build">build a custom box</a>.</p>`);
@@ -678,9 +677,9 @@
   updCount(); if (!window.__PRERENDER_ONLY__) { route(false); load(); }
   window.__gh = { route, useCatalog, ready: () => { ready = true; },
     // every page the build should save (used by build/prerender.js)
-    urls: () => [...new Set(["/", "/gifts-and-hampers", "/customize", "/track", "/cart", "/thanks", "/faq", "/about", "/contact", "/shipping-policy", "/refund-policy", "/privacy-policy", "/terms",
+    urls: () => [...new Set(["/", "/gift-boxes", "/customize", "/track", "/cart", "/thanks", "/faq", "/about", "/contact", "/shipping-policy", "/refund-policy", "/privacy-policy", "/terms",
       ...D.categories.map(c => "/category/" + c.id), ...D.products.map(pUrl), ...readyList().map(rUrl)])],
-    idUrls: () => Object.assign({}, ...all().map(x => ({ [x.id]: pUrl(x) })), ...D.boxes.map(b => ({ [b.id]: "/gifts-and-hampers" })), ...readyList().map(r => ({ [r.id]: rUrl(r) }))) };
+    idUrls: () => Object.assign({}, ...all().map(x => ({ [x.id]: pUrl(x) })), ...D.boxes.map(b => ({ [b.id]: "/gift-boxes" })), ...readyList().map(r => ({ [r.id]: rUrl(r) }))) };
 })();
 
 // footer credit (also fixes older pre-rendered pages)
