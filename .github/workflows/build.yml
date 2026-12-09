@@ -49,7 +49,8 @@ jobs:
       - name: Prepare site files
         run: |
           mkdir -p /tmp/site
-          rsync -a --exclude ".git" --exclude ".github" --exclude "build" --exclude "README.md" ./ /tmp/site/
+          # hamper and bouquet photos dropped on 9 Dec 2026: kept in the repo, not published
+          rsync -a --exclude ".git" --exclude ".github" --exclude "build" --exclude "README.md" --exclude "/p/r/RB-1[1-9]-*" --exclude "/p/r/RB-2[0-9]-*" --exclude "/p/r/RB-3[01]-*" --exclude "/p/t/r/RB-1[1-9]-*" --exclude "/p/t/r/RB-2[0-9]-*" --exclude "/p/t/r/RB-3[01]-*" ./ /tmp/site/
 
       - uses: actions/configure-pages@v5
 
