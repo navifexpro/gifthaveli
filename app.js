@@ -58,6 +58,26 @@
     none: `${p.name} from Gift Haveli, ready to gift.`
   })[p.custom] || "";
 
+
+  /* ---------- category SEO text (titles, descriptions, intro lines) ---------- */
+  const CAT_SEO = {
+    "Jewellery": ["Name Jewellery in Pakistan — Name Lockets, Couple Rings & Bracelets", "Name jewellery made for them: name lockets, picture lockets, couple rings, bracelets and dog tags with a name. Delivery all over Pakistan.", "Lockets, rings and bracelets with a name engraved on them. Pick a design, add the name, and we deliver it anywhere in Pakistan."],
+    "Wedding & Nikkah": ["Nikkah Gifts & Nikkah Items in Pakistan — Nikkah Frames, Pens & Booklets", "Customized Nikkah gifts and items: Nikkah frames, Nikkah pens, Nikkah booklets, Nikkah certificate boxes, thumb boards and more. Delivery all over Pakistan.", "Nikkah frames, pens, booklets, certificate boxes and thumb boards, made with the couple's names. A keepsake for the Nikkah day, delivered anywhere in Pakistan."],
+    "Frames": ["Customized Photo Frames in Pakistan — LED, Neon & Crystal Frames", "Photo frames made with your photo and name: crystal, LED, neon, acrylic and baby frames. Delivery all over Pakistan.", "Photo frames printed with your photo and a name or message. Crystal, LED, neon and acrylic frames, delivered anywhere in Pakistan."],
+    "Cushions": ["Customized Cushions in Pakistan — Photo Cushions with Name", "Photo cushions and pillows printed with your photo, a name or a message. Magic cushions, calendar cushions and more. Delivery all over Pakistan.", "Cushions printed with your photo, a name or a short message. A soft gift for birthdays and anniversaries, delivered anywhere in Pakistan."],
+    "Wall Decor": ["Name Wall Decor in Pakistan — MDF, Wooden & Acrylic Name Cutouts", "Wall decor made with a name: wooden name cutouts, MDF frames, acrylic and golden cutouts and birthday boards. Delivery all over Pakistan.", "Name cutouts, MDF frames and birthday boards for the wall, made with their name or photo. Delivered anywhere in Pakistan."],
+    "Personal Accessories": ["Customized Keychains, Mobile Covers & Water Bottles in Pakistan", "Keychains, mobile covers, photo puzzles, table calendars and water bottles with a photo or name. Delivery all over Pakistan.", "Everyday things made personal: keychains, mobile covers, water bottles, photo puzzles and table calendars with a photo or name."],
+    "Mens Gifts": ["Gifts for Men in Pakistan — Engraved Pens, Wallets & Watches", "Gifts for him with his name: engraved pens, wallets, wallet sets and watches. Delivery all over Pakistan.", "Gifts for him with his name engraved: pens, wallets and watches. Delivered anywhere in Pakistan."],
+    "Clocks": ["Customized Wall Clocks in Pakistan — Photo & Name Clocks", "Acrylic, wooden and wall clocks made with your photo or name. Delivery all over Pakistan.", "Wall clocks made with your photo or a name. Acrylic, wooden and classic designs, delivered anywhere in Pakistan."],
+    "Lamps": ["Customized Lamps in Pakistan — 3D Illusion Name Lamps", "3D illusion lamps, table lamps and wooden alphabet lamps made with a name or photo. Delivery all over Pakistan.", "Lamps that light up a name: 3D illusion lamps, table lamps and wooden alphabet lamps, delivered anywhere in Pakistan."],
+    "Apparel": ["Printed Shirts & Caps in Pakistan — Customized with Photo or Name", "Printed shirts, caps and masks with your photo, name or design. Delivery all over Pakistan.", "Shirts, caps and masks printed with your photo, a name or a design."],
+    "Corporate & Awards": ["Corporate Gifts & Wooden Shields in Pakistan", "Corporate gifts and awards: wooden shields and office gifts with your company name. Delivery all over Pakistan.", "Wooden shields and office gifts with your company name. For bulk orders, message us on WhatsApp."],
+    "Neon Signs": ["Customized Neon Name Signs in Pakistan", "Neon name signs and neon MDF signs made with a name or a short word. Delivery all over Pakistan.", "Neon signs made with a name or a short word, for a room, a shop or an event."],
+    "Mugs": ["Printed Mugs in Pakistan — Mugs with Photo or Name", "Mugs printed with your photo, a name or a message. Delivery all over Pakistan.", "Mugs printed with your photo, a name or a message."],
+    "Gift Boxes": ["Acrylic Gift Boxes in Pakistan", "Acrylic gift boxes, ready to gift. Delivery all over Pakistan.", "Acrylic gift boxes, ready to fill and gift."]
+  };
+  const catSeo = c => CAT_SEO[c.name] || [`Customized ${c.name} in Pakistan`, `Customized ${c.name.toLowerCase()} with a name or photo. Delivery all over Pakistan.`, `${c.name} made with a name or photo, delivered anywhere in Pakistan.`];
+
   /* ---------- page meta (title, description, canonical, JSON-LD) ---------- */
   function meta(title, desc, path, ld, img) {
     document.title = title;
@@ -113,9 +133,9 @@
   /* ---------- pages ---------- */
   const pages = {
     "/": () => {
-      meta("Gift Haveli — Gift Boxes & Customized Gifts in Pakistan",
-        "Gift boxes and customized gifts — mugs, frames, lamps, jewellery and Nikkah items. Delivery all over Pakistan, overseas orders welcome.", "/",
-        { "@context": "https://schema.org", "@type": "WebSite", name: "Gift Haveli", url: SITE + "/" });
+      meta("Gift Haveli — Customized Gifts & Gift Boxes in Lahore, Pakistan",
+        "Customized gifts and gift boxes from Lahore: name jewellery, photo frames, lamps and Nikkah gifts. Delivery all over Pakistan, overseas orders welcome.", "/",
+        { "@context": "https://schema.org", "@type": "WebSite", name: "Gift Haveli", alternateName: ["GiftHaveli", "Gift Haweli"], url: SITE + "/" });
       const featured = D.products.filter(p => /box/i.test(p.cat));
       return `
       <section class="hero"><div class="hero-bg"></div>
@@ -139,6 +159,11 @@
           <a class="big-cat" href="/customize"><img src="/p/g/GH-062-5.jpg" alt="Customized 3D illusion lamp with a name" loading="lazy" style="object-position:center 15%"><span><b>Customized Gifts</b><small>Made with their name or photo</small></span></a>
         </div>
       </div></section>
+      <section class="block" style="padding-top:0"><div class="wrap">
+        <p class="eyebrow">Customized gifts in Lahore and all over Pakistan</p><h2>A gift with their name on it</h2>
+        <p style="max-width:62ch">Birthday, anniversary, Nikkah, Eid or a new baby: pick a gift, add their name or photo, and we make it for them. We confirm the design with you on WhatsApp before we make it.</p>
+        <p class="cat-links">${D.categories.length ? D.categories.map(x => `<a class="tab" href="/category/${x.id}">${esc(x.name === "Wedding & Nikkah" ? "Nikkah gifts" : x.name)}</a>`).join("") : ""}</p>
+      </div></section>
       <section class="block band"><div class="wrap">
         <p class="eyebrow">From anywhere to home</p><h2>Far from family? We'll take it home for you.</h2>
         <p style="max-width:60ch">Living in the UK, USA, Gulf or anywhere else — order online and we deliver your gift to your loved ones in Pakistan, with your message inside.</p>
@@ -154,10 +179,11 @@
       const cat = rest[0] || "all", c = D.categories.find(x => x.id === cat);
       const list = D.products.filter(p => inCustom(p) && (cat === "all" || slug(p.cat) === cat));
       const name = c ? c.name : "Customized gifts";
-      meta(c ? `${c.name} — Customized ${c.name} in Pakistan | Gift Haveli` : "Customized Gifts in Pakistan — Mugs, Frames, Lamps & More | Gift Haveli",
-        c ? `Customized ${c.name.toLowerCase()} with your name or photo. Delivery all over Pakistan.` : "Customized mugs, frames, lamps, cushions, jewellery, Nikkah items and more, made with a name or photo. Delivery all over Pakistan.",
+      const cs = c ? catSeo(c) : null;
+      meta(c ? `${cs[0]} | Gift Haveli` : "Customized Gifts in Lahore & Pakistan — Name Gifts, Frames, Lamps | Gift Haveli",
+        c ? cs[1] : "Personalised gifts made with a name or photo: name jewellery, photo frames, lamps, cushions, wall decor and Nikkah items. From Lahore, delivered all over Pakistan.",
         c ? "/category/" + cat : "/customize", { "@context": "https://schema.org", "@graph": [{ "@type": "CollectionPage", name }, crumbs([["Home", "/"], ["Customize", "/customize"], ...(c ? [[c.name, "/category/" + cat]] : [])])] });
-      return `<section class="page-head"><div class="wrap"><p class="eyebrow">Customize</p><h1>${esc(name)}</h1>${ready ? "" : `<p class="note">${loadErr || "Loading gifts…"}</p>`}</div></section>
+      return `<section class="page-head"><div class="wrap"><p class="eyebrow">Customize</p><h1>${esc(c ? (CAT_SEO[c.name] ? c.name : "Customized " + c.name) : name)}</h1><p class="muted" style="max-width:62ch">${esc(c ? cs[2] : "Personalised gifts made with their name or photo. You choose the gift, we confirm the design with you on WhatsApp, and we deliver it anywhere in Pakistan.")}</p>${ready ? "" : `<p class="note">${loadErr || "Loading gifts…"}</p>`}</div></section>
       <section style="padding-bottom:70px"><div class="wrap">
         <nav class="tabs" aria-label="Categories"><a class="tab ${cat === "all" ? "on" : ""}" href="/customize">All</a>${D.categories.map(x => `<a class="tab ${cat === x.id ? "on" : ""}" href="/category/${x.id}">${esc(x.name)}</a>`).join("")}</nav>
         <div class="grid prods">${list.map(p => card(p)).join("")}</div>
@@ -175,8 +201,8 @@
         <nav class="crumbs"><a href="/">Home</a> / <a href="/customize">Customize</a>${p.cat && D.categories.some(c => c.name === p.cat) ? ` / <a href="/category/${slug(p.cat)}">${esc(p.cat)}</a>` : ""}</nav>
         <div class="pdp-grid">
           <div class="gal">
-            <div class="gal-main">${g.length ? `<img id="galMain" src="${src(g[0], 1200)}" alt="${esc(p.name)}">` : icon(catIcon(p.cat), "big")}</div>
-            ${g.length > 1 ? `<div class="gal-thumbs">${g.map((x, i) => `<button class="${i ? "" : "on"}" data-g="${esc(src(x, 1200))}" aria-label="Photo ${i + 1}">${tImg(x, "")}</button>`).join("")}</div>` : ""}
+            <div class="gal-main">${g.length ? `<img id="galMain" src="${src(g[0], 1200)}" alt="${esc(p.name)}${custom ? " customized by Gift Haveli" : ""}">` : icon(catIcon(p.cat), "big")}</div>
+            ${g.length > 1 ? `<div class="gal-thumbs">${g.map((x, i) => `<button class="${i ? "" : "on"}" data-g="${esc(src(x, 1200))}" aria-label="Photo ${i + 1}">${tImg(x, `${p.name} photo ${i + 1}`)}</button>`).join("")}</div>` : ""}
           </div>
           <div class="pdp-info">
             <span class="tag">${esc(p.cat || "")}</span><h1>${esc(p.name)}</h1>
@@ -213,12 +239,13 @@
       if (!r) return ready ? notFound() : `<section class="page-head"><div class="wrap">${loading()}</div></section>`;
       const box = byId(r.box), parts = rParts(r), url = rUrl(r), t = rTotal(r), kd = kindOf(r);
       meta(r.seoTitle || `${r.name} ${kd} | Gift Haveli Pakistan`, (r.seoDesc || r.short || r.desc || `${r.name} gift box with ${parts.map(x => x.name).join(", ")}.`).slice(0, 160), url,
-        { "@context": "https://schema.org", "@graph": [{ "@type": "Product", name: r.name + " " + kd, sku: r.id, description: r.desc, brand: { "@type": "Brand", name: "Gift Haveli" }, image: (r.gallery || []).map(g => SITE + src(g)) }, crumbs([["Home", "/"], ["Gift Boxes", "/gift-boxes"], [r.name, url]])] }, r.gallery && r.gallery[0] ? src(r.gallery[0]) : "");
+        { "@context": "https://schema.org", "@graph": [{ "@type": "Product", name: r.name + " " + kd, sku: r.id, description: r.desc || r.short, brand: { "@type": "Brand", name: "Gift Haveli" }, image: (r.gallery || []).map(g => SITE + src(g)),
+          ...(t ? { offers: { "@type": "AggregateOffer", priceCurrency: "PKR", lowPrice: t, highPrice: rTo(r) || t, offerCount: 1, availability: "https://schema.org/InStock", url: SITE + url } } : {}) }, crumbs([["Home", "/"], ["Gift Boxes", "/gift-boxes"], [r.name, url]])] }, r.gallery && r.gallery[0] ? src(r.gallery[0]) : "");
       const g = r.gallery || [];
       return `<section class="pdp"><div class="wrap"><nav class="crumbs"><a href="/">Home</a> / <a href="/gift-boxes">Gift Boxes</a></nav>
         <div class="pdp-grid">
           <div class="gal"><div class="gal-main">${g.length ? `<img id="galMain" src="${src(g[0], 1200)}" alt="${esc(r.name)} ${kd.toLowerCase()}">` : box ? boxSvg(box, r.items) : icon("box")}</div>
-            <div class="gal-thumbs">${g.map((x, i) => `<button class="${i ? "" : "on"}" data-g="${esc(src(x, 1200))}">${tImg(x, "")}</button>`).join("")}</div></div>
+            <div class="gal-thumbs">${g.map((x, i) => `<button class="${i ? "" : "on"}" data-g="${esc(src(x, 1200))}" aria-label="Photo ${i + 1}">${tImg(x, `${r.name} ${kd.toLowerCase()} photo ${i + 1}`)}</button>`).join("")}</div></div>
           <div class="pdp-info"><span class="tag">${esc(kd)}</span><h1>${esc(r.name)}</h1><p class="price big">${rPrice(r)}</p>${REF_NOTE}
             ${r.short ? `<p class="lead">${esc(r.short)}</p>` : ""}${String(r.desc || "").split(/\n+/).filter(Boolean).map(x => `<p>${esc(x)}</p>`).join("")}
             ${parts.length ? `<h3 style="margin-top:18px">What's inside</h3>
@@ -341,6 +368,7 @@
     <p>Gift Haveli is a Lahore-based gift shop and a brand of <a href="https://navifexpro.com" target="_blank" rel="noopener">Navifex Pro</a>. We make gift boxes and customized gifts — printed mugs, photo frames, lamps, jewellery and Nikkah keepsakes — and deliver them all over Pakistan.</p>
     <p>Every gift is made for one person. You choose the gift, add a name, a photo or a message, and we put it together by hand.</p>
     <p>Many of our customers live abroad. You can order here from anywhere and we deliver your gift to your family in Pakistan, with your message inside.</p>
+    <p>You may also see our name written as GiftHaveli, Gift Haweli or گفٹ حویلی. It is the same shop.</p>
     <h2>Talk to us</h2><p>${wa()} · ${mail}</p>`);
   infoPage("/contact", "Contact", "Contact Us", "Contact Gift Haveli on WhatsApp 0313-0111349 or email thegifthaveli@gmail.com for orders, bulk and corporate gifts.", () => `
     <div class="grid two" style="gap:20px"><div class="card"><h3>WhatsApp</h3><p>The fastest way to reach us for orders, prices and order updates.</p><p>${wa()}</p></div>
@@ -542,6 +570,7 @@
     item.uid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     if (photo) { photos[item.uid] = photo; item.hasPhoto = true; }
     store.set([...store.get(), item]); toast("Added to your basket");
+    try { if (window.gtag) gtag("event", "add_to_cart", { currency: "PKR", value: Number(item.price) || 0, items: [{ item_id: item.id || item.ready || item.box || "", item_name: item.name || "" }] }); } catch (e) {}
   }
   let lastWa = "";
   const sessionGet = k => { try { return sessionStorage.getItem(k) || ""; } catch (e) { return ""; } };
